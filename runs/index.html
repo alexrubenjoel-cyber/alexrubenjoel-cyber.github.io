@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffb999" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#6b2712" media="(prefers-color-scheme: dark)">
+<title>Run tracker</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a0f0b);--ink:light-dark(#2e130a,#ffece4);--mute:light-dark(#7a5a4e,#c9a698);--line:light-dark(#f0dcd3,#43281e);--top:light-dark(#ffb999,#6b2712);--bar:light-dark(#c23d10,#ff9364);--soft:light-dark(#ffe9df,#38201a);--over:light-dark(#b3123f,#ff8aa6);--ok:light-dark(#0b6b75,#63cfd9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}h2{font-size:20px;line-height:1.2;font-weight:800}
+.in{max-width:760px;margin:auto;padding-inline:18px}.mute{color:var(--mute);font-size:14px}.over{color:var(--over)}.ok{color:var(--ok)}
+header{background:var(--top);padding:calc(14px + env(safe-area-inset-top,0px)) 0 22px}
+select{font:inherit;color:inherit;background:transparent;border:0;min-height:44px;cursor:pointer;max-width:100%}
+select option{background:var(--bg);color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--bar);outline-offset:2px;border-radius:6px}
+.pick{display:flex;align-items:center;gap:4px;margin-bottom:10px}.pick select{flex:1;font-size:25px;font-weight:800;padding:0}
+.pick button{width:44px;font-size:24px;font-weight:600;border-radius:50%}.pick button:disabled{opacity:.3}
+.big{font-size:clamp(42px,13vw,60px);line-height:1;font-weight:800;letter-spacing:-.02em}
+.say{font-size:17px;font-weight:600;margin-top:6px}
+svg{display:block;width:100%;overflow:visible}svg text{font:500 13px Figtree,system-ui,sans-serif;fill:var(--mute)}header svg text{fill:var(--ink)}
+section{padding-block:24px 4px}.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.hd select,.key select{border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;font-weight:600}
+.key{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:14px;font-weight:600;margin-top:12px}.key select{border-color:currentColor;min-height:44px}.key i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.row{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{font-weight:600}.top{display:flex;justify-content:space-between;gap:12px}.top span:last-child{text-align:right;white-space:nowrap}
+.tr{height:8px;background:var(--soft);border-radius:4px;margin:7px 0 5px;position:relative;overflow:hidden}.tr i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:4px}.tr i.hot{background:var(--over)}
+button.row b:not(.n)::after{content:" +";color:var(--mute);font-weight:500}button.row[aria-expanded=true] b:not(.n)::after{content:" \2212"}
+.sub{padding:4px 0 10px 14px;border-bottom:1px solid var(--line)}.sub div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px}
+.fig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;margin-top:18px}.fig strong{display:block;font-size:21px;line-height:1.15;font-weight:800}.fig span{font-size:14px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}nav div{display:grid;grid-template-columns:repeat(5,1fr);max-width:760px;margin:auto}
+nav button{padding:0;min-height:56px;font-weight:600;font-size:15px;color:var(--mute);border-top:3px solid transparent}nav button[aria-current]{color:var(--ink);border-color:var(--bar)}
+main{padding-bottom:96px}.note{padding-block:20px}
+#gate{max-width:380px;margin:auto;padding:18vh 22px}#gate h1{font-size:34px;line-height:1.05;margin-bottom:10px}
+#gate button{margin-top:18px;width:100%;min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
+.txt{text-decoration:underline}
+.warn{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:20px;font-size:15px}.txt{min-height:44px}
+#log{display:grid;gap:16px;max-width:440px}#log label,#log fieldset{display:block;font-weight:600;border:0;padding:0;margin:0}#log legend{padding:0}
+#log input,#log select{display:block;width:100%;min-height:50px;font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1.5px solid var(--mute);border-radius:12px;padding:0 14px;margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.two label{font-weight:400!important;font-size:14px}
+#log button{min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}#log button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+</style></head><body>
+<form id="gate"><h1>Run tracker</h1><p id="msg" class="mute" role="status">Getting your runs…</p><button id="go" hidden>Sign in with Google</button></form>
+<div id="app" hidden><header><div class="in" id="head"></div></header><main class="in" id="main"></main>
+<nav><div id="nav"></div></nav></div>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const sum=a=>a.reduce((x,y)=>x+y,0),uniq=a=>[...new Set(a)],DAY=864e5;
+const km=(n,d=1)=>n.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d})+' km',km0=n=>km(Math.abs(n),0);
+const p2=n=>String(n).padStart(2,'0');
+const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+p2(m)+'m':m+'m '+p2(s%60)+'s'};
+const pace=s=>{s=Math.round(s);return Math.floor(s/60)+':'+p2(s%60)};
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const mLong=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4),mShort=m=>MN[+m.slice(5,7)-1].slice(0,3)+' '+m.slice(2,4);
+const dShort=d=>+d.slice(8)+' '+MN[+d.slice(5,7)-1].slice(0,3),dLong=d=>dShort(d)+' '+d.slice(0,4);
+const utc=d=>Date.parse(d+'T00:00:00Z'),wday=d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(utc(d)).getUTCDay()];
+const addM=(m,k)=>{const t=+m.slice(0,4)*12+ +m.slice(5,7)-1+k;return Math.floor(t/12)+'-'+p2(t%12+1)};
+const doy=d=>Math.round((utc(d)-utc(d.slice(0,4)+'-01-01'))/DAY)+1,ylen=y=>doy(y+'-12-31'),mlen=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
+const nice=v=>{const p=10**Math.floor(Math.log10(v||1));return[1,2,3,4,5,6,8,10].map(k=>k*p).find(k=>k>=v)};
+// D: {today, target, speed, acts:[[date, km, seconds, type], ...oldest first]}
+const COUNTS=['Run','Football','Padel'],MIN_KM=.5,PLURAL={Run:'runs',Football:'football',Padel:'padel',Cycle:'rides'};
+let D,S={tab:'year',year:'',vsy:'',month:'',vsm:'',show:'All',kind:'Run',ky:'',cy:''};
+const counted=a=>COUNTS.includes(a[3]),inn=p=>a=>a[0].startsWith(p),dist=a=>sum(a.map(x=>x[1]));
+const upto=(y,n)=>dist(D.acts.filter(a=>counted(a)&&a[0].slice(0,4)===y&&doy(a[0])<=n));
+const years=f=>{const a=uniq(D.acts.filter(f).map(x=>x[0].slice(0,4)));return a.sort()};
+function yearFigures(y){const now=y===D.today.slice(0,4),n=now?doy(D.today):ylen(y),t=upto(y,n);
+  return{now,n,t,left:Math.max(0,D.target-t),plan:Math.floor(D.target*n/ylen(y)),end:t/n*ylen(y)}}
+function sessions(kind,y){const a=D.acts.filter(x=>x[3]===kind&&x[0].startsWith(y)&&x[1]>=(kind==='Run'?MIN_KM:.01)),t=a.filter(x=>x[2]);
+  const L=t.map(x=>x[2]).sort((p,q)=>p-q),m=L.length>>1;
+  return{a,t,km:dist(a),long:Math.max(0,...a.map(x=>x[1])),pace:t.length?sum(t.map(x=>x[2]))/dist(t):0,fast:t.length?Math.min(...t.map(x=>x[2]/x[1])):0,typical:L.length?(L.length%2?L[m]:(L[m-1]+L[m])/2):0}}
+function rides(p){const a=D.acts.filter(x=>x[3]==='Cycle'&&x[0].startsWith(p)),m=a.filter(x=>x[1]),u=a.filter(x=>!x[1]);
+  const s=sum(m.map(x=>x[2]));return{a,m,km:dist(a),est:sum(u.map(x=>x[2]))/3600*D.speed,secs:sum(a.map(x=>x[2])),kmh:s?dist(m)/s*3600:0,long:Math.max(0,...a.map(x=>x[1]))}}
+
+const opts=(list,sel,lab=x=>x)=>list.map(x=>`<option value="${esc(x)}"${x===sel?' selected':''}>${esc(lab(x))}</option>`).join('');
+const picker=(key,list,lab,name)=>{const i=list.indexOf(S[key]);return`<div class="pick"><select id="s-${key}" data-k="${key}" aria-label="${name}">${opts(list.slice().reverse(),S[key],lab)}</select><button data-step="${key}" data-to="${esc(list[i-1]||'')}" aria-label="Earlier"${i<1?' disabled':''}>‹</button><button data-step="${key}" data-to="${esc(list[i+1]||'')}" aria-label="Later"${i>list.length-2?' disabled':''}>›</button></div>`};
+const figs=a=>`<div class="fig">${a.map(x=>`<div><strong>${esc(x[0])}</strong><span>${esc(x[1])}</span></div>`).join('')}</div>`;
+const key=a=>`<div class="key">${a.join('')}</div>`,dot=(c,t)=>`<span><i style="background:${c}"></i>${esc(t)}</span>`;
+const vsKey=(k,list,lab)=>list.length?`<label><i style="background:var(--ok)"></i><select id="s-${k}" data-k="${k}" aria-label="Compare with">${opts(list.slice().reverse(),S[k],lab)}</select></label>`:'';
+const actRow=(a,y)=>`<div class="row top"><span><b>${esc(a[3])}</b><br><span class="mute">${wday(a[0])} ${y?dLong(a[0]):dShort(a[0])}</span></span><span><b>${a[1]?km(a[1],2):a[2]?dur(a[2]):'Not recorded'}</b><br><span class="mute">${!a[1]?'distance not recorded':a[2]?dur(a[2])+(a[3]==='Cycle'?', '+(a[1]/a[2]*3600).toFixed(1)+' km/h':', '+pace(a[2]/a[1])+' /km'):'no time recorded'}</span></span></div>`;
+
+const grid=(w,y,max,lab)=>[0,.5,1].map(f=>`<line x1="44" x2="${w}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="currentColor" opacity=".18"/><text x="0" y="${y(max*f)+4}">${lab(max*f)}</text>`).join('');
+const size=(el,h)=>{const w=el.clientWidth||340;el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.style.height=h+'px';return w};
+const num=v=>+v.toFixed(1)+'';
+function lines(el,series,n,ticks){const h=180,w=size(el,h),max=nice(Math.max(...series.flatMap(s=>s.p),1)),x=i=>44+i/(n-1)*(w-50),y=v=>h-22-v/max*(h-32);
+  el.innerHTML=grid(w,y,max,num)+series.map(s=>`<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" stroke-linecap="round" ${s.d?`stroke-dasharray="${s.d}"`:''} points="${s.p.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`).join('')+
+  series.filter(s=>s.end&&s.p.length).map(s=>`<circle cx="${x(s.p.length-1)}" cy="${y(s.p.at(-1))}" r="5.5" fill="${s.c}"/>`).join('')+
+  ticks.map(t=>`<text x="${x(t[0])}" y="${h-2}" text-anchor="${t[2]||'middle'}">${t[1]}</text>`).join('')}
+function bars(el,labels,groups){const h=190,w=size(el,h),max=nice(Math.max(...groups.flatMap(g=>g.v),1)),y=v=>h-22-v/max*(h-32),st=(w-44)/labels.length,bw=Math.min(18,st*.38);
+  el.innerHTML=grid(w,y,max,num)+labels.map((l,i)=>groups.map((g,j)=>g.v[i]?`<rect x="${44+st*i+st/2+(j-groups.length/2)*bw}" width="${bw-1}" y="${y(g.v[i])}" height="${h-22-y(g.v[i])}" rx="2" fill="${g.c}"/>`:'').join('')+`<text x="${44+st*i+st/2}" y="${h-3}" text-anchor="middle">${l}</text>`).join('')}
+// one dot per session, evenly spaced; up=lower values drawn higher (pace)
+function dots(el,a,val,lab,up){const h=180,w=size(el,h),v=a.map(val),lo=up?Math.floor(Math.min(...v)/60)*60:0,hi=up?Math.ceil(Math.max(...v)/60)*60||60:nice(Math.max(...v)),span=hi-lo||60;
+  const x=i=>a.length<2?(w+44)/2:58+i/(a.length-1)*(w-74),y=n=>up?12+(n-lo)/span*(h-46):h-34-(n-lo)/span*(h-46);
+  el.innerHTML=[lo,(lo+hi)/2,hi].map(n=>`<line x1="44" x2="${w}" y1="${y(n)}" y2="${y(n)}" stroke="currentColor" opacity=".18"/><text x="0" y="${y(n)+4}">${lab(n)}</text>`).join('')+
+  `<polyline fill="none" stroke="var(--bar)" stroke-width="2.5" opacity=".45" points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}"/>`+v.map((n,i)=>`<circle cx="${x(i)}" cy="${y(n)}" r="${a.length>30?3.5:5}" fill="var(--bar)"/>`).join('')+
+  `<text x="44" y="${h-3}">${dShort(a[0][0])}</text>`+(a.length>1?`<text x="${w}" y="${h-3}" text-anchor="end">${dShort(a.at(-1)[0])}</text>`:'')}
+
+const V={
+year(){const ys=years(counted),ty=D.today.slice(0,4);if(!ys.includes(ty))ys.push(ty);if(!ys.includes(S.year))S.year=ty;
+  const y=S.year,f=yearFigures(y),others=ys.filter(x=>x!==y);if(!others.includes(S.vsy))S.vsy=others.includes(String(y-1))?String(y-1):others.at(-1)||'';
+  const gap=f.t-f.plan,ws=utc(D.today)-(new Date(utc(D.today)).getUTCDay()+6)%7*DAY,wk=dist(D.acts.filter(a=>counted(a)&&utc(a[0])>=ws&&a[0]<=D.today)),n=D.acts.filter(a=>counted(a)&&a[0].startsWith(y));
+  $('#head').innerHTML=picker('year',ys,x=>x,'Year')+`<p class="big">${km(f.t)}</p><p class="say">${f.now?`${Math.round(f.t/D.target*100)}% of the ${km0(D.target)} target, ${Math.abs(gap)<1?'right on plan':km0(gap)+(gap<0?' behind':' ahead of')+' plan'}`:`across ${n.length} sessions`}</p>`+
+  figs(f.now?[[km(f.left),'left to go'],[km(wk),'this week'],[km(f.end,0),'by 31 Dec at this rate']]:[[km(f.t/ylen(y)*7),'a week'],[km(Math.max(0,...n.map(a=>a[1]))),'longest'],[String(n.length),'sessions']]);
+  const last=D.acts.at(-1),quiet=last?Math.round((utc(D.today)-utc(last[0]))/DAY):0;
+  const d=S.vsy?f.t-upto(S.vsy,f.n):0,ms=MN.map((_,i)=>y+'-'+p2(i+1)),by=yy=>MN.map((_,i)=>dist(D.acts.filter(a=>counted(a)&&a[0].startsWith(yy+'-'+p2(i+1)))));
+  const kinds=COUNTS.map(k=>[k,dist(n.filter(a=>a[3]===k)),n.filter(a=>a[3]===k).length]).filter(k=>k[2]).sort((a,b)=>b[1]-a[1]),mx=Math.max(...kinds.map(k=>k[1]),1);
+  $('#main').innerHTML=(f.now&&quiet>6?`<p class="warn">Nothing has reached the sheet since ${dShort(last[0])}. If you’ve been active since then, the watch sync has probably stopped.</p>`:'')+
+  `<section><h2>${S.vsy?km0(d)+(d<0?' behind ':' ahead of ')+S.vsy+(f.now?' at this point':''):'Distance so far'}</h2><svg id="ch" role="img" aria-label="Distance adding up through the year"></svg>${key([dot('var(--bar)',y),f.now?dot('var(--mute)','Plan'):'',vsKey('vsy',others)])}</section>
+  <section><h2>Month by month</h2><svg id="ch2" role="img" aria-label="Distance each month"></svg>${key([dot('var(--bar)',y),S.vsy?dot('var(--ok)',S.vsy):''])}</section>
+  <section><h2>Where the distance came from</h2>${kinds.map(k=>`<div class="row"><span class="top"><span><b>${k[0]}</b></span><span><b>${km(k[1])}</b> <span class="mute">${Math.round(k[1]/f.t*100)||0}%</span></span></span><span class="tr" style="display:block"><i style="width:${k[1]/mx*100}%"></i></span><span class="mute">${k[2]} session${k[2]===1?'':'s'}</span></div>`).join('')||'<p class="mute">Nothing logged yet.</p>'}</section>`;
+  const cum=(yy,len)=>{const v=Array(len).fill(0);D.acts.forEach(a=>{if(counted(a)&&a[0].startsWith(yy)&&doy(a[0])<=len)v[doy(a[0])-1]+=a[1]});let t=0;return v.map(x=>t+=x)},L=ylen(y);
+  lines($('#ch'),[...(f.now?[{p:Array.from({length:L},(_,i)=>D.target*(i+1)/L),c:'var(--mute)',w:2,d:'5 5'}]:[]),...(S.vsy?[{p:cum(S.vsy,Math.min(L,S.vsy===ty?doy(D.today):ylen(S.vsy))),c:'var(--ok)',w:2.5}]:[]),{p:cum(y,f.n),c:'var(--bar)',w:4,end:1}],L,[0,3,6,9].map(i=>[doy(ms[i]+'-01')-1,MN[i].slice(0,3),i?'middle':'start']));
+  bars($('#ch2'),MN.map(m=>m[0]),[{v:by(y),c:'var(--bar)'},...(S.vsy?[{v:by(S.vsy),c:'var(--ok)'}]:[])])},
+month(){const first=D.acts[0]?.[0].slice(0,7)||D.today.slice(0,7),now=D.today.slice(0,7),all=[];for(let m=first;m<=now;m=addM(m,1))all.push(m);if(!all.includes(S.month))S.month=now;
+  const m=S.month,vs=all.filter(x=>x!==m);if(!vs.includes(S.vsm))S.vsm=vs.includes(addM(m,-1))?addM(m,-1):vs.at(-1)||'';
+  const a=D.acts.filter(inn(m)),c=a.filter(counted),t=dist(c),goal=m.slice(0,4)===now.slice(0,4)?D.target*mlen(m)/ylen(m.slice(0,4)):0,g=goal-t;
+  $('#head').innerHTML=picker('month',all,mLong,'Month')+`<p class="big">${km(t)}</p><p class="say">${goal?`${g>0?km(g)+' short of':km(-g)+' over'} the ${km(goal)} monthly share${m===now?' so far':''}`:c.length?'in the month':'nothing logged'}</p>`+
+  figs([[String(c.length),c.length===1?'session':'sessions'],[km(Math.max(0,...c.map(x=>x[1]))),'longest'],[String(a.length-c.length),'bike rides']]);
+  const types=['All',...uniq(D.acts.map(x=>x[3])).sort()];if(!types.includes(S.show))S.show='All';
+  const list=(S.show==='All'?c:a.filter(x=>x[3]===S.show)).slice().reverse();
+  $('#main').innerHTML=`<section><h2>Adding up day by day</h2><svg id="ch" role="img" aria-label="Distance adding up through the month"></svg>${key([dot('var(--bar)',mShort(m)),goal?dot('var(--mute)','Plan'):'',vsKey('vsm',vs,mShort)])}</section>
+  <section><div class="hd"><h2>What you did</h2><select id="s-show" data-k="show" aria-label="Show">${opts(types,S.show,x=>x==='All'?'All but cycling':x)}</select></div>${list.map(x=>actRow(x)).join('')||'<p class="mute">Nothing logged.</p>'}</section>`;
+  const cum=mm=>{const n=mm===now?+D.today.slice(8):mlen(mm),v=Array(n).fill(0);D.acts.forEach(x=>{if(counted(x)&&x[0].startsWith(mm)&&+x[0].slice(8)<=n)v[+x[0].slice(8)-1]+=x[1]});let s=0;return v.map(q=>s+=q)};
+  lines($('#ch'),[...(goal?[{p:Array.from({length:mlen(m)},(_,i)=>goal*(i+1)/mlen(m)),c:'var(--mute)',w:2,d:'5 5'}]:[]),...(S.vsm?[{p:cum(S.vsm),c:'var(--ok)',w:2.5}]:[]),{p:cum(m),c:'var(--bar)',w:4,end:1}],31,[[0,'1','start'],[9,'10'],[19,'20'],[30,'31','end']])},
+sessions(){const ks=COUNTS.filter(k=>D.acts.some(a=>a[3]===k));if(!ks.includes(S.kind))S.kind=ks[0]||'Run';const ys=years(a=>a[3]===S.kind);if(!ys.includes(S.ky))S.ky=ys.at(-1)||D.today.slice(0,4);
+  const s=sessions(S.kind,S.ky),run=S.kind==='Run',n=s.a.length,noun=run?(n===1?'run':'runs'):(n===1?'session':'sessions'),timed=run&&s.pace;
+  $('#head').innerHTML=`<div class="pick"><select id="s-kind" data-k="kind" aria-label="Activity">${opts(ks,S.kind,x=>({Run:'Running'})[x]||x)}</select></div><p class="big">${timed?pace(s.pace)+' /km':n?km(s.km/n):'None yet'}</p><p class="say">average ${timed?'pace':'distance'} across ${n} ${noun} in ${S.ky}</p>`+
+  figs([[km(s.km),'in total'],[km(s.long),'longest'],timed?[pace(s.fast)+' /km','fastest pace']:s.typical?[dur(s.typical),'typical length']:[n?km(s.km/n):'0 km','average'],...(timed?[[km(s.km/n),'average distance'],[dur(s.typical),'typical length'],[dShort(s.a.at(-1)[0]),'last run']]:[])]);
+  $('#main').innerHTML=`<section><div class="hd"><h2>${timed?'Pace, run by run':'Distance, '+(run?'run by run':'session by session')}</h2><select id="s-ky" data-k="ky" aria-label="Year">${opts(ys.slice().reverse(),S.ky)}</select></div>${n?`<svg id="ch" role="img" aria-label="${timed?'Pace':'Distance'} of each session"></svg>${timed?'<p class="mute">Minutes per km. Higher on the chart is faster.</p>':run?'<p class="mute">No times were recorded that year.</p>':''}`:''}</section>
+  ${timed?'<section><h2>Distance, run by run</h2><svg id="ch2" role="img" aria-label="Distance of each run"></svg></section>':''}
+  <section><h2>Every ${run?'run':'session'} in ${S.ky}</h2>${s.a.slice().reverse().map(x=>actRow(x)).join('')}${run?'<p class="mute note">Runs under 0.5 km are left out here, as they are in the sheet’s run stats.</p>':''}</section>`;
+  if(n){timed?dots($('#ch'),s.t,x=>x[2]/x[1],pace,1):dots($('#ch'),s.a,x=>x[1],num);if(timed)dots($('#ch2'),s.a,x=>x[1],num)}},
+cycling(){const ys=years(a=>a[3]==='Cycle');if(!ys.length){$('#head').innerHTML='<p class="big">No rides yet</p>';$('#main').innerHTML='';return}if(!ys.includes(S.cy))S.cy=ys.at(-1);
+  const r=rides(S.cy),mon=MN.map((_,i)=>rides(S.cy+'-'+p2(i+1)));
+  $('#head').innerHTML=picker('cy',ys,x=>x,'Year')+`<p class="big">≈ ${km(r.km+r.est,0)}</p><p class="say">${km(r.km)} measured, about ${km(r.est,0)} estimated</p>`+
+  figs([[String(r.a.length),'rides'],[Math.round(r.secs/3600)+' hours','in the saddle'],[r.kmh.toFixed(1)+' km/h','average speed'],[km(r.long),'longest measured'],[km(r.m.length?r.km/r.m.length:0),'average measured'],[dShort(r.a.at(-1)[0]),'last ride']]);
+  $('#main').innerHTML=`<section><h2>Distance each month</h2><svg id="ch" role="img" aria-label="Cycling distance each month"></svg>${key([dot('var(--bar)','Measured'),dot('var(--ok)','Estimated')])}<p class="mute" style="margin-top:10px">${r.a.length-r.m.length} of ${r.a.length} rides came through with a time but no distance, so theirs is worked out at ${D.speed.toFixed(1)} km/h. Cycling never counts towards the running target.</p></section>
+  <section><h2>Latest rides</h2>${r.a.slice(-15).reverse().map(x=>actRow(x)).join('')}</section>`;
+  bars($('#ch'),MN.map(m=>m[0]),[{v:mon.map(x=>x.km),c:'var(--bar)'},{v:mon.map(x=>x.est),c:'var(--ok)'}])},
+log(){const F=S.form||(S.form={date:D.today,km:'',h:'',m:'',s:'',type:'Run'});
+  $('#head').innerHTML=`<p class="big">Log a run</p><p class="say">For anything your watch missed. It goes straight into the sheet.</p>`;
+  const same=D.acts.filter(a=>a[0]===F.date&&a[3]===F.type);
+  $('#main').innerHTML=`<section><form id="log"><label>Date<input id="f-date" data-f="date" type="date" max="${D.today}" value="${esc(F.date)}" required></label>
+  <label>Activity<select id="f-type" data-f="type">${opts([...COUNTS,'Cycle'],F.type)}</select></label>
+  <label>Distance in km<input id="f-km" data-f="km" inputmode="decimal" autocomplete="off" placeholder="5.2" value="${esc(F.km)}" required></label>
+  <fieldset><legend>Time, if you have it</legend><div class="two">${[['h','Hours'],['m','Minutes'],['s','Seconds']].map(x=>`<label>${x[1]}<input id="f-${x[0]}" data-f="${x[0]}" inputmode="numeric" autocomplete="off" value="${esc(F[x[0]])}"></label>`).join('')}</div></fieldset>
+  ${same.length?`<p class="warn" style="margin:0">The sheet already has ${same.map(a=>a[1]?km(a[1],2):dur(a[2])).join(' and ')} of ${F.type.toLowerCase()==='cycle'?'cycling':PLURAL[F.type]==='runs'?'running':PLURAL[F.type]} on ${dShort(F.date)}.</p>`:''}
+  <button id="send"${CANLOG?'':' disabled'}>Add to the sheet</button><p id="said" role="status" class="${S.bad?'over':''}">${esc(S.said||(CANLOG?'':'Adding is switched off in this preview.'))}${S.undo?' <button type="button" id="undo" class="txt" style="background:none;color:inherit;min-height:44px">Undo</button>':''}</p></form></section>`}};
+const T={year:'Year',month:'Month',sessions:'Sessions',cycling:'Cycling',log:'Log'};
+function draw(top){$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}"${k===S.tab?' aria-current="page"':''}>${v}</button>`).join('');
+  V[S.tab]();if(S.tab!=='log')$('#main').insertAdjacentHTML('beforeend',`<p class="mute note">${NOTE()}</p>`);if(top)scrollTo(0,0)}
+function start(d){D=d;D.acts.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);$('#gate').hidden=true;$('#app').hidden=false;draw()}
+function gate(text,mode){$('#app').hidden=true;$('#main').innerHTML='';$('#gate').hidden=false;$('#msg').textContent=text;$('#go').hidden=!mode;$('#go').dataset.mode=mode||'';$('#go').textContent=mode==='retry'?'Try again':'Sign in with Google'}
+// Checks the form. Returns {run} or {error}
+function readForm(F){const k=Number(String(F.km).trim().replace(',','.')),t=['h','m','s'].map(x=>String(F[x]).trim()===''?0:Number(F[x]));
+  if(!/^\d{4}-\d\d-\d\d$/.test(F.date)||F.date>D.today)return{error:'Pick a date that isn’t in the future.'};
+  if(!(k>0&&k<=300))return{error:'Enter a distance in km, such as 5.2.'};
+  if(t.some(x=>!Number.isInteger(x)||x<0)||t[1]>599||t[2]>59)return{error:'Check the time: whole numbers, with seconds under 60.'};
+  return{run:{date:F.date,km:Math.round(k*100)/100,secs:t[0]*3600+t[1]*60+t[2],type:F.type}}}
+document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(f&&S.form)S.form[f]=e.target.value});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.k){S[d.k]=e.target.value;draw();$('#s-'+d.k)?.focus({preventScroll:true})}else if(d.f==='date'||d.f==='type'){S.said='';S.undo='';draw();$('#f-'+d.f)?.focus({preventScroll:true})}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab){if(d.tab!==S.tab){S.said='';S.undo='';S.bad=0}S.tab=d.tab;draw(1)}else if(d.step){S[d.step]=d.to;draw()}else if(b.id==='again'){b.textContent='Refreshing…';load()}else if(b.id==='out')signOut();
+  else if(b.id==='undo')change({undo:S.undo},'Removed from the sheet.')});
+let busy=0;async function change(q,done){if(busy)return;busy=1;$('#said').textContent=q.undo?'Removing…':'Adding…';$('#send').disabled=true;
+  const r=await send(q);busy=0;if(!D)return;
+  if(r.error){S.bad=1;S.said=r.error==='NET'?'Couldn’t tell whether that went through. Refresh and check before trying again.':'The sheet didn’t accept that. Try again in a minute.'}
+  else{S.bad=0;S.said=done;S.undo=q.run?r.id:'';if(q.run)S.form=null}
+  if(S.tab==='log')draw()}
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gate')return $('#go').dataset.mode==='retry'?load():signIn();
+  const r=readForm(S.form);if(r.error){S.bad=1;S.said=r.error;S.undo='';return draw()}
+  change({run:r.run},`Added ${km(r.run.km,2)} on ${dShort(r.run.date)}.`)});
+let rt,lw=innerWidth;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D&&innerWidth!==lw){lw=innerWidth;draw()}},150)});
+window.__app={start,yearFigures,sessions,rides,readForm,S,draw};
+const CANLOG=true,NOTE=()=>`Read from the Run Tracker sheet when you opened this page. <button id="again" class="txt">Refresh</button><br>Signed in as ${esc(D.email||'')}. <button id="out" class="txt">Sign out</button>`;
+const API='https://script.google.com/macros/s/AKfycbxfiSkkMP2ZGM9L11JJ3J__4giD3R53b4S1tKMgZMMtNl1b-SNgcuv5hu2emg95tIMVzw/exec',CLIENT='801040438890-c99e1h4h9ebogk1kcmmtt762l0umm3m2.apps.googleusercontent.com',HOME=location.origin+location.pathname.replace(/index\.html$/,'');
+const get=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(_){}};
+let cred=null;
+function signIn(){const rnd=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''),a={state:rnd(),nonce:rnd()};
+  put('runs-auth',JSON.stringify(a));
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT,redirect_uri:HOME,response_type:'id_token',scope:'openid email',prompt:'select_account',...a}))}
+function signOut(){const s=get('runs-session');put('runs-session','');cred=null;D=undefined;S.form=null;gate('You’re signed out on this device.','in');
+  if(s)fetch(API,{method:'POST',body:JSON.stringify({session:s,out:1})}).catch(()=>{})}
+// Google sends people back here with the result after the #
+function returned(){const h=new URLSearchParams(location.hash.slice(1));
+  if(location.hash)history.replaceState(null,'',location.pathname);
+  if(!h.get('state'))return'';
+  let a={};try{a=JSON.parse(get('runs-auth'))}catch(_){}put('runs-auth','');
+  if(h.get('error'))return'Sign-in was cancelled. Try again when you’re ready.';
+  if(!h.get('id_token')||h.get('state')!==a.state)return'That sign-in didn’t finish. Try again.';
+  cred={idToken:h.get('id_token'),nonce:a.nonce};return''}
+const WHY={SESSION:'Sign in again to see your runs.',PERSON:'That Google account isn’t allowed in. Choose the one that is.',TOKEN:'Google couldn’t confirm that sign-in. Try again.'};
+async function post(q){try{const r=await fetch(API,{method:'POST',body:JSON.stringify(q)});return await r.json()}catch(_){return{error:'NET'}}}
+async function load(){if(!cred)return gate('Sign in to see your runs.','in');
+  if(D===undefined)gate('Getting your runs…');
+  took(await post(cred))}
+function took(d){if(!cred)return;  // signed out while waiting
+  if(!d.error){if(d.session){put('runs-session',d.session);cred={session:d.session};delete d.session}return start(d)}
+  D=undefined;if(WHY[d.error]){if(d.error==='SESSION')put('runs-session','');cred=null;gate(WHY[d.error],'in')}
+  else gate(d.error==='NET'?'Couldn’t connect. Check your connection and try again.':'Couldn’t read the sheet. Try again in a minute.','retry')}
+// q is {run} or {undo}. The reply carries fresh figures.
+async function send(q){const d=await post({...cred,...q});if(WHY[d.error]){took(d);return d}
+  if(!d.error&&cred){const id=d.id;delete d.id;D=d;D.acts.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);return{id}}return d}
+const bad=returned();if(!cred&&get('runs-session'))cred={session:get('runs-session')};if(bad&&!cred)gate(bad,'in');else load();
+// reopening the installed app after a while fetches fresh figures
+let seen=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)seen=Date.now();else if(D&&S.tab!=='log'&&Date.now()-seen>6e5)load()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
+
+}</script></body></html>
