@@ -1,6 +1,6 @@
 // Keeps the empty app shell so it opens instantly and offline. Never stores figures:
 // only same-site files are handled, and the figures come from script.google.com.
-const CACHE = 'budget-shell-1';
+const CACHE = 'budget-shell-2';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
