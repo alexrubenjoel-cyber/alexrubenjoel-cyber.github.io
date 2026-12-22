@@ -96,8 +96,9 @@ function lines(el,series,n,ticks){const h=180,w=size(el,h),max=nice(Math.max(...
   el.innerHTML=grid(w,y,max,num)+series.map(s=>`<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" stroke-linecap="round" ${s.d?`stroke-dasharray="${s.d}"`:''} points="${s.p.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`).join('')+
   series.filter(s=>s.end&&s.p.length).map(s=>`<circle cx="${x(s.p.length-1)}" cy="${y(s.p.at(-1))}" r="5.5" fill="${s.c}"/>`).join('')+
   ticks.map(t=>`<text x="${x(t[0])}" y="${h-2}" text-anchor="${t[2]||'middle'}">${t[1]}</text>`).join('')}
-function bars(el,labels,groups){const h=190,w=size(el,h),max=nice(Math.max(...groups.flatMap(g=>g.v),1)),y=v=>h-22-v/max*(h-32),st=(w-44)/labels.length,bw=Math.min(18,st*.38);
-  el.innerHTML=grid(w,y,max,num)+labels.map((l,i)=>groups.map((g,j)=>g.v[i]?`<rect x="${44+st*i+st/2+(j-groups.length/2)*bw}" width="${bw-1}" y="${y(g.v[i])}" height="${h-22-y(g.v[i])}" rx="2" fill="${g.c}"/>`:'').join('')+`<text x="${44+st*i+st/2}" y="${h-3}" text-anchor="middle">${l}</text>`).join('')}
+// goal: drawn as a dashed line across the bars
+function bars(el,labels,groups,goal=0){const h=190,w=size(el,h),max=nice(Math.max(...groups.flatMap(g=>g.v),goal,1)),y=v=>h-22-v/max*(h-32),st=(w-44)/labels.length,bw=Math.min(18,st*.38);
+  el.innerHTML=grid(w,y,max,num)+labels.map((l,i)=>groups.map((g,j)=>g.v[i]?`<rect x="${44+st*i+st/2+(j-groups.length/2)*bw}" width="${bw-1}" y="${y(g.v[i])}" height="${h-22-y(g.v[i])}" rx="2" fill="${g.c}"/>`:'').join('')+`<text x="${44+st*i+st/2}" y="${h-3}" text-anchor="middle">${l}</text>`).join('')+(goal?`<line x1="44" x2="${w}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 5"/>`:'')}
 // one dot per session, evenly spaced; up=lower values drawn higher (pace)
 function dots(el,a,val,lab,up){const h=180,w=size(el,h),v=a.map(val),lo=up?Math.floor(Math.min(...v)/60)*60:0,hi=up?Math.ceil(Math.max(...v)/60)*60||60:nice(Math.max(...v)),span=hi-lo||60;
   const x=i=>a.length<2?(w+44)/2:58+i/(a.length-1)*(w-74),y=n=>up?12+(n-lo)/span*(h-46):h-34-(n-lo)/span*(h-46);
@@ -116,11 +117,11 @@ year(){const ys=years(counted),ty=D.today.slice(0,4);if(!ys.includes(ty))ys.push
   const kinds=COUNTS.map(k=>[k,dist(n.filter(a=>a[3]===k)),n.filter(a=>a[3]===k).length]).filter(k=>k[2]).sort((a,b)=>b[1]-a[1]),mx=Math.max(...kinds.map(k=>k[1]),1);
   $('#main').innerHTML=(f.now&&quiet>6?`<p class="warn">Nothing has reached the sheet since ${dShort(last[0])}. If you’ve been active since then, the watch sync has probably stopped.${CANLOG?`<br><button class="txt" data-sync="1" style="font-weight:600"${syncing?' disabled':''}>${syncing?'Syncing…':'Sync my watch now'}</button>`:''}</p>`:'')+
   `<section><h2>${S.vsy?km0(d)+(d<0?' behind ':' ahead of ')+S.vsy+(f.now?' at this point':''):'Distance so far'}</h2><svg id="ch" role="img" aria-label="Distance adding up through the year"></svg>${key([dot('var(--bar)',y),f.now?dot('var(--mute)','Plan'):'',vsKey('vsy',others)])}</section>
-  <section><h2>Month by month</h2><svg id="ch2" role="img" aria-label="Distance each month"></svg>${key([dot('var(--bar)',y),S.vsy?dot('var(--ok)',S.vsy):''])}</section>
+  <section><h2>Month by month</h2><svg id="ch2" role="img" aria-label="Distance each month${f.now?', against the monthly target':''}"></svg>${key([dot('var(--bar)',y),f.now?dot('var(--mute)','Target, '+km(D.target/12)+' a month'):'',S.vsy?dot('var(--ok)',S.vsy):''])}</section>
   <section><h2>Where the distance came from</h2>${kinds.map(k=>`<div class="row"><span class="top"><span><b>${k[0]}</b></span><span><b>${km(k[1])}</b> <span class="mute">${Math.round(k[1]/f.t*100)||0}%</span></span></span><span class="tr" style="display:block"><i style="width:${k[1]/mx*100}%"></i></span><span class="mute">${k[2]} session${k[2]===1?'':'s'}</span></div>`).join('')||'<p class="mute">Nothing logged yet.</p>'}</section>`;
   const cum=(yy,len)=>{const v=Array(len).fill(0);D.acts.forEach(a=>{if(counted(a)&&a[0].startsWith(yy)&&doy(a[0])<=len)v[doy(a[0])-1]+=a[1]});let t=0;return v.map(x=>t+=x)},L=ylen(y);
   lines($('#ch'),[...(f.now?[{p:Array.from({length:L},(_,i)=>D.target*(i+1)/L),c:'var(--mute)',w:2,d:'5 5'}]:[]),...(S.vsy?[{p:cum(S.vsy,Math.min(L,S.vsy===ty?doy(D.today):ylen(S.vsy))),c:'var(--ok)',w:2.5}]:[]),{p:cum(y,f.n),c:'var(--bar)',w:4,end:1}],L,[0,3,6,9].map(i=>[doy(ms[i]+'-01')-1,MN[i].slice(0,3),i?'middle':'start']));
-  bars($('#ch2'),MN.map(m=>m[0]),[{v:by(y),c:'var(--bar)'},...(S.vsy?[{v:by(S.vsy),c:'var(--ok)'}]:[])])},
+  bars($('#ch2'),MN.map(m=>m[0]),[{v:by(y),c:'var(--bar)'},...(S.vsy?[{v:by(S.vsy),c:'var(--ok)'}]:[])],f.now?D.target/12:0)},
 month(){const first=D.acts[0]?.[0].slice(0,7)||D.today.slice(0,7),now=D.today.slice(0,7),all=[];for(let m=first;m<=now;m=addM(m,1))all.push(m);if(!all.includes(S.month))S.month=now;
   const m=S.month,vs=all.filter(x=>x!==m);if(!vs.includes(S.vsm))S.vsm=vs.includes(addM(m,-1))?addM(m,-1):vs.at(-1)||'';
   const a=D.acts.filter(inn(m)),c=a.filter(counted),t=dist(c),goal=m.slice(0,4)===now.slice(0,4)?D.target*mlen(m)/ylen(m.slice(0,4)):0,g=goal-t;
