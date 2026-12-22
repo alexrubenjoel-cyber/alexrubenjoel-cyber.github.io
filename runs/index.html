@@ -154,7 +154,7 @@ log(){const F=S.form||(S.form={date:D.today,km:'',h:'',m:'',s:'',type:'Run'});
   <label>Activity<select id="f-type" data-f="type">${opts([...COUNTS,'Cycle'],F.type)}</select></label>
   <label>Distance in km<input id="f-km" data-f="km" inputmode="decimal" autocomplete="off" placeholder="5.2" value="${esc(F.km)}" required></label>
   <fieldset><legend>Time, if you have it</legend><div class="two">${[['h','Hours'],['m','Minutes'],['s','Seconds']].map(x=>`<label>${x[1]}<input id="f-${x[0]}" data-f="${x[0]}" inputmode="numeric" autocomplete="off" value="${esc(F[x[0]])}"></label>`).join('')}</div></fieldset>
-  ${same.length?`<p class="warn" style="margin:0">The sheet already has ${same.map(a=>a[1]?km(a[1],2):dur(a[2])).join(' and ')} of ${F.type.toLowerCase()==='cycle'?'cycling':PLURAL[F.type]==='runs'?'running':PLURAL[F.type]} on ${dShort(F.date)}.</p>`:''}
+  ${same.length&&!S.undo?`<p class="warn" style="margin:0">The sheet already has ${same.map(a=>a[1]?km(a[1],2):dur(a[2])).join(' and ')} of ${F.type.toLowerCase()==='cycle'?'cycling':PLURAL[F.type]==='runs'?'running':PLURAL[F.type]} on ${dShort(F.date)}.</p>`:''}
   <button id="send"${CANLOG?'':' disabled'}>Add to the sheet</button><p id="said" role="status" class="${S.bad?'over':''}">${esc(S.said||(CANLOG?'':'Adding is switched off in this preview.'))}${S.undo?' <button type="button" id="undo" class="txt" style="background:none;color:inherit;min-height:44px">Undo</button>':''}</p></form></section>`}};
 const T={year:'Year',month:'Month',sessions:'Sessions',cycling:'Cycling',log:'Log'};
 function draw(top){$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}"${k===S.tab?' aria-current="page"':''}>${v}</button>`).join('');
