@@ -56,7 +56,7 @@ const MN=['January','February','March','April','May','June','July','August','Sep
 const mLong=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4),mShort=m=>MN[+m.slice(5,7)-1].slice(0,3)+' '+m.slice(2,4);
 const dLong=d=>+d.slice(8)+' '+MN[+d.slice(5,7)-1].slice(0,3)+' '+d.slice(0,4);
 const addM=(m,k)=>{const t=+m.slice(0,4)*12+ +m.slice(5,7)-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
-let D,S={tab:'month',month:'',vs:'',type:'All',year:'Rolling 12 months',ygroup:'Expense',io:'Expense',val:'',open:{}};
+let D,S={tab:'month',month:'',vs:'avg',type:'All',year:'Rolling 12 months',ygroup:'Expense',io:'Expense',val:'',open:{}};
 const nice=v=>{const p=10**Math.floor(Math.log10(v||1));return[1,2,3,4,5,6,8,10].map(k=>k*p).find(k=>k>=v)};
 const uniq=a=>[...new Set(a)],sum=a=>a.reduce((x,y)=>x+y,0);
 // rows: 0 month,1 in/out,2 type,3 super category,4 category,5 money in,6 money out
@@ -100,16 +100,17 @@ function area(el,A,sel){const w=el.clientWidth||340,h=190,L=48,B=22,t=A.map(a=>s
 
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
-  const vs=ms.filter(m=>m!==S.month);if(!vs.includes(S.vs))S.vs=vs.includes(addM(S.month,-1))?addM(S.month,-1):vs.at(-1)||'';
+  // the average covers the 12 months before the one shown, or as many of them as there are
+  const past=ms.filter(m=>m<S.month&&m>=addM(S.month,-12)),vs=[...ms.filter(m=>m!==S.month),...(past.length?['avg']:[])],cmp=vs.includes(S.vs)?S.vs:vs.at(-1)||'';
   $('#head').innerHTML=picker('month',ms,mLong,'Month')+`<p class="big">${gbp(f.spend)}</p><p class="say">spent${live?' so far':''}, ${left<0?gbp(-left)+' over':gbp(left)+' under'} the ${gbp(f.spendB)} budget</p>
   <div class="fig"><div><strong>${gbp(f.income)}</strong><span>income</span></div><div><strong>${gbp(f.income-f.spend,1)}</strong><span>income less spending</span></div><div><strong>${gbp(f.saved,1)}</strong><span>to savings</span></div></div>`;
   $('#main').innerHTML=`<section><h2>Flexible spending is ${gbp(f.flex)} against ${gbp(f.flexB)}</h2><p class="mute">Groceries, shopping, eating out and the like, less refunds, adding up day by day</p><svg id="ch" role="img" aria-label="Flexible spending by day of the month"></svg>
-  <div class="key"><span><i style="background:var(--over)"></i>${mShort(S.month)}</span><span><i style="background:var(--mute)"></i>Budget</span><label><i style="background:var(--bar)"></i><select id="s-vs" data-k="vs" aria-label="Compare with">${opts(vs.slice().reverse(),S.vs,m=>mShort(m))}</select></label></div></section>
+  <div class="key"><span><i style="background:var(--over)"></i>${mShort(S.month)}</span><span><i style="background:var(--mute)"></i>Budget</span><label><i style="background:var(--bar)"></i><select id="s-vs" data-k="vs" aria-label="Compare with">${opts(vs.slice().reverse(),cmp,m=>m==='avg'?(past.length>1?`Average of last ${past.length} months`:'Last month'):mShort(m))}</select></label></div></section>
   <section><div class="hd"><h2>Where it went</h2><select id="s-type" data-k="type" aria-label="Type of spending">${opts(['All','Essential','Discretionary'],S.type,x=>x==='All'?'All spending':x)}</select></div>${catRows([S.month],'Expense',S.type)}</section>
   <section><h2>Income</h2>${catRows([S.month],'Income','All',1,'i-')}</section>
   <section><h2>Savings</h2>${D.budget.filter(b=>b[0]==='Savings').map(b=>`<div class="row top"><span><b>${esc(b[3])}</b></span><span>${gbp(-total([S.month],r=>r[4]===b[3]))} <span class="mute">of ${gbp(b[4])}</span></span></div>`).join('')}</section>`;
   const cum=m=>{let t=0;const last=m===D.today.slice(0,7)?+D.today.slice(8):new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();return(D.daily[m]||[]).slice(0,last).map(v=>t+=v)};
-  const a=cum(S.month),b=S.vs?cum(S.vs):[],g=Array.from({length:31},(_,i)=>f.flexB/31*(i+1));
+  const a=cum(S.month),full=past.map(cum),b=cmp==='avg'?Array.from({length:31},(_,i)=>sum(full.map(p=>p[i]??p.at(-1)??0))/full.length):cmp?cum(cmp):[],g=Array.from({length:31},(_,i)=>f.flexB/31*(i+1));
   lines($('#ch'),[{p:g,c:'var(--mute)',w:2,d:'5 5'},{p:b,c:'var(--bar)',w:2.5},{p:a,c:'var(--over)',w:4}],Math.max(...a,...b,...g,1))},
 year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 months'];if(!list.includes(S.year))S.year='Rolling 12 months';
   const ms=periodMonths(S.year),n=ms.length||1,inc=ms.map(m=>total([m],r=>r[1]==='Income')),exp=ms.map(m=>-total([m],r=>r[1]==='Expense')),net=sum(inc)-sum(exp);
