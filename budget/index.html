@@ -116,7 +116,7 @@ function flows(ms,pick){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.i
     if(v>=.5)left.push({n,v,c,back:1,t:sv?'From savings':'Refunds'});else if(v<=-.5)right.push({n,v:-v,c,t:t||'No type',open:uniq(rs.map(r=>r[4])).length>1?k:''})});
   const types=a=>uniq(a.map(x=>x.t)).map(n=>{const k=a.filter(x=>x.t===n).sort(size);return{n,v:net(k),c:k[0].c,k}}).sort(size),gap=net(left)-net(right),L=types(left),R=types(right);
   if(gap>=.5)R.push(alone({n:'Left over',v:gap,c:'var(--mute)'}));
-  else if(gap<=-.5)L.push(alone({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'}));
+  else if(gap<=-.5)L.push(alone({n:'Credit cards',short:1,v:-gap,c:'var(--mute)'}));
   return{left:L,right:R}}
 // xi and xo say whether the income and spending sides are opened out from types into their items
 function sankey(el,{left,right},hub,xi,xo){const W=el.clientWidth||340,w=xi&&xo?Math.max(W,560):W,T=sum(right.map(x=>x.v)),k=300/T,B=9,slim=w<600,R=w-(slim?(xo?146:156):190),LH=36,tw=slim?84:160;
@@ -167,7 +167,7 @@ year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 mont
   let fl=flows(ms,S.flow);if(S.flow&&!fl.right.length){S.flow='';fl=flows(ms,'')}
   if(!fl.right.length)$('#fn').textContent='Nothing recorded for this period yet.';
   else{const wide=S.flow?sankey($('#fl'),fl,JSON.parse(S.flow)[1]):sankey($('#fl'),fl,'Money in',S.xin,S.xout),side=(k,n)=>`<button id="s-${k}" data-side="${k}" aria-expanded="${!!S['x'+k]}">${S['x'+k]?'− Collapse':'+ Expand'} ${n}</button>`;
-    $('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:(fl.left.some(x=>x.k[0].two)?'“Current account & credit cards” is what went out beyond the money that came in. ':'')+(S.xout?'Tap a group with an arrow to see what’s in it. ':'')+(wide?'Swipe the chart sideways to see it all.':'')+`<span class="pills">${side('in','income')}${side('out','spending')}</span>`}},
+    $('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:(fl.left.some(x=>x.k[0].short)?'“Credit cards” is what went out beyond the money that came in. ':'')+(S.xout?'Tap a group with an arrow to see what’s in it. ':'')+(wide?'Swipe the chart sideways to see it all.':'')+`<span class="pills">${side('in','income')}${side('out','spending')}</span>`}},
 budget(){const e=bud(b=>b[0]==='Expense'),i=bud(b=>b[0]==='Income'),ms=periodMonths('Rolling 12 months'),n=ms.length||1,ios=uniq(D.budget.map(b=>b[0])).filter(x=>x!=='Internal Transfer');
   $('#head').innerHTML=`<div class="pick"><select id="s-io" data-k="io" aria-label="Part of the budget">${opts(ios,S.io,x=>({Expense:'Spending budget',Income:'Income plan',Savings:'Savings plan','Capital Expense':'One-off costs'})[x]||x)}</select></div><p class="big">${gbp(bud(b=>b[0]===S.io))}</p><p class="say">a month${S.io==='Expense'?`, with ${gbp(i)} of income planned`:''}</p>
   <div class="fig"><div><strong>${gbp(e)}</strong><span>spending</span></div><div><strong>${gbp(i)}</strong><span>income</span></div><div><strong>${gbp(i-e,1)}</strong><span>buffer</span></div></div>`;
