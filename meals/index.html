@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#bfe3a8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#24491f" media="(prefers-color-scheme: dark)">
 <title>Meal Planner</title>
-<meta name="claude:search" content="A phone-sized family meal planner with four screens: the week's meals, recipes, tickable shopping lists for two shops, and store cupboard items running low. Swap or change meals and tick items off. Leaf green header, white ruled rows, beetroot accent.">
+<meta name="claude:search" content="A phone-sized family meal planner with five screens: this week's meals to tick off, options to choose from for the week ahead, recipes, tickable shopping lists for two shops, and store cupboard items running low. Swap or change meals and tick items off. Leaf green header, white ruled rows, beetroot accent.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#10190d);--ink:light-dark(#17290f,#edf6e6);--mute:light-dark(#566a4c,#a9bd9d);--line:light-dark(#dce9d3,#2b3d25);--top:light-dark(#bfe3a8,#24491f);--bar:light-dark(#9c1550,#ff8dbb);--soft:light-dark(#eef7e7,#1d2c18)}
@@ -51,12 +51,14 @@ section{padding-block:24px 4px}section h2{margin-bottom:4px}
 .body{font-size:17px;line-height:1.5;max-width:62ch}.body p{margin:12px 0}.body li{margin:7px 0}.body ul,.body ol{padding-left:24px;margin:16px 0}.body ol li{margin:12px 0}
 .btn:disabled,.acts button:disabled{opacity:.5}.txt{text-decoration:underline;padding:0}.note{padding-block:20px}#tesco p{margin:6px 0 10px}#tesco .warn{margin-bottom:12px}#f-ask{padding-top:18px}textarea.field{font:inherit;color:inherit;height:auto;padding-block:10px;resize:vertical;margin-bottom:10px}
 #toast{position:fixed;inset:auto 12px calc(70px + env(safe-area-inset-bottom,0px));max-width:560px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;z-index:2}#toast button{font-weight:800;text-decoration:underline}
-nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}nav div{display:grid;grid-template-columns:repeat(4,1fr);max-width:760px;margin:auto}
-nav button{padding:0;min-height:56px;font-weight:600;font-size:15px;color:var(--mute);border-top:3px solid transparent;text-align:center}nav button[aria-current]{color:var(--ink);border-color:var(--bar)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}nav div{display:grid;grid-template-columns:repeat(5,1fr);max-width:760px;margin:auto}
+nav button{padding:0 2px;min-height:58px;font-weight:600;font-size:14px;line-height:1.15;overflow-wrap:normal;color:var(--mute);border-top:3px solid transparent;text-align:center}nav button[aria-current]{color:var(--ink);border-color:var(--bar)}
 main{padding-bottom:130px}
 #gate{max-width:380px;margin:auto;padding:18vh 22px}#gate h1{font-size:34px;line-height:1.05;margin-bottom:10px}#gate button{margin-top:18px;width:100%;min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center}
 [hidden]{display:none!important}
 #toast button{white-space:nowrap;flex:none}
+.had{display:grid;grid-template-columns:1fr auto;align-items:start}.had .tick{width:44px;padding:14px 0 14px 10px;display:block}.item.done .meal b{color:var(--mute);text-decoration:line-through}
+.opt{padding:14px 0 10px;border-bottom:1px solid var(--line)}.opt h3{font-size:16px;font-weight:800;margin-bottom:2px}.opt .line{border:0;align-items:start}.opt .tick{padding:8px 0}.opt .tick i{border-radius:50%}.opt b{font-weight:600}.opt select{border:1.5px solid var(--mute);border-radius:12px;padding:0 12px;width:100%;margin:2px 0 6px}
 </style></head><body>
 <form id="gate"><h1>Meal Planner</h1><p id="msg" class="mute" role="status">Getting your meals…</p><button id="go" hidden>Sign in with Google</button></form>
 <div id="app" hidden><header><div class="in" id="head"></div></header><main class="in" id="main"></main>
@@ -67,20 +69,26 @@ const DAY=864e5,utc=d=>Date.parse(d+'T00:00:00Z'),addD=(d,n)=>new Date(utc(d)+n*
 const fmt=(d,o)=>new Date(utc(d)).toLocaleDateString('en-GB',{timeZone:'UTC',...o}),wd=d=>fmt(d,{weekday:'short'}),long=d=>fmt(d,{weekday:'long',day:'numeric',month:'long'}),dm=d=>fmt(d,{day:'numeric',month:'long'});
 // D: see buildModel_ in the script. R: recipes, fetched after the plan
 let D,R=null,rerr='',S={tab:'week',week:'',open:null,edit:'',shop:'Tesco',hide:false,q:'',rec:'',back:'',draft:{}};
-const P={date:0,slot:1,meal:2,a:3,b:4,type:5,rec:6,ok:7,id:8},T={week:'Week',recipes:'Recipes',shop:'Shopping',low:'Running low'};
+const P={date:0,slot:1,meal:2,a:3,b:4,type:5,rec:6,ok:7,id:8,done:9},T={week:'This week',ahead:'Week ahead',recipes:'Recipes',shop:'Shopping',low:'Running low'};
 // A plan is known by the Monday in its meals' ids, so it stays together when its dates move
 const pw=p=>mon(/^\d{4}-\d\d-\d\d/.test(p[8])?p[8].slice(0,10):p[0]);
 const weeks=()=>[...new Set([...D.plan.map(pw),...D.shop.map(s=>s[0])])].sort();
-const startOf=w=>D.plan.filter(p=>pw(p)===w).map(p=>p[0]).sort()[0]||w;
-const pickWeek=()=>{const w=weeks();if(!w.includes(S.week))S.week=w.filter(x=>startOf(x)<=D.today).at(-1)||w[0]||mon(D.today)};
+// A week that's still being chosen has rows in D.ahead and none in D.plan. asRows gives them the shape of a plan
+const asRows=()=>D.ahead.filter(r=>!D.plan.some(p=>pw(p)===mon(r[2].slice(0,10)))).map(r=>{const p=[r[0],r[1],'','','','','',''];p[8]=r[2];return p});
+const allRows=()=>[...D.plan,...asRows()],datesOf=w=>allRows().filter(p=>pw(p)===w).map(p=>p[0]).sort();
+const startOf=w=>datesOf(w)[0]||w;
+// This week is the plan that's under way, even if its dates have slipped. Week ahead is the one after it
+function curWeek(){const w=[...new Set(D.plan.map(pw))].sort(),c=w.filter(x=>startOf(x)<=D.today).at(-1)||'',n=w.find(x=>x>c&&x<=D.today);return n&&(!c||datesOf(c).at(-1)<D.today)?n:c}
+const aheadWeek=()=>[...new Set(allRows().map(pw))].sort().find(x=>x>curWeek()&&startOf(x)>addD(D.today,-7))||'';
+const setWeek=()=>{const w=weeks(),a=aheadWeek();S.week=S.tab==='ahead'?a:S.tab==='shop'?w.includes(S.sw)?S.sw:w.includes(a)?a:curWeek()||w.at(-1)||mon(D.today):curWeek()};
 const slot=start=>addD(start,-1)<D.today?'':`Book Tesco for ${long(addD(start,-1))}, 8pm to 10pm.`;
 // Which meals move, and what the plan looks like afterwards
-const moving=()=>{const w=inWeek(),p=w.find(x=>'mv:'+x[8]===S.edit),from=p?p[0]:startOf(S.week),days=(utc(S.draft.date||from)-utc(from))/DAY||0;return w.filter(x=>x[0]>=from).map(x=>[x[8],addD(x[0],days)])};
-const doubles=(m=[])=>{const at=x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1],k=D.plan.map(x=>[at(x)+x[1],pw(x)]);return new Set(k.filter((x,i)=>k.some((y,j)=>i!==j&&x[0]===y[0]&&(x[1]===S.week||y[1]===S.week))).map(x=>x[0])).size};
+const moving=()=>{const w=rowsNow(),p=w.find(x=>'mv:'+x[8]===S.edit),from=p?p[0]:startOf(S.week),days=(utc(S.draft.date||from)-utc(from))/DAY||0;return w.filter(x=>x[0]>=from).map(x=>[x[8],addD(x[0],days)])};
+const doubles=(m=[])=>{const at=x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1],k=allRows().map(x=>[at(x)+x[1],pw(x)]);return new Set(k.filter((x,i)=>k.some((y,j)=>i!==j&&x[0]===y[0]&&(x[1]===S.week||y[1]===S.week))).map(x=>x[0])).size};
 const dbl=(n,v)=>n?`${n} meal time${n>1?'s':''} ${v} two meals planned.`:'';
-function mvNote(){const m=moving(),d=inWeek().map(x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1]).sort();return`The plan will run from ${long(d[0])} to ${long(d.at(-1))}. ${slot(d[0])} ${dbl(doubles(m),'will have')}`}
+function mvNote(){const m=moving(),d=rowsNow().map(x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1]).sort();return`The plan will run from ${long(d[0])} to ${long(d.at(-1))}. ${slot(d[0])} ${dbl(doubles(m),'will have')}`}
 const dateForm=(from,label)=>`<form id="f-move"><label for="i-date">${label}</label><input class="field" id="i-date" type="date" required min="${addD(from,-28)}" max="${addD(from,60)}" value="${esc(S.draft.date||from)}"><p class="mute" id="mv" role="status" style="margin-bottom:10px">${mvNote()}</p><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`;
-const inWeek=()=>D.plan.filter(p=>pw(p)===S.week).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]>y[1]?-1:1);
+const byDay=(x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]>y[1]?-1:1,inWeek=()=>D.plan.filter(p=>pw(p)===S.week).sort(byDay),rowsNow=()=>allRows().filter(p=>pw(p)===S.week).sort(byDay);
 const recipe=t=>R&&t?R.find(r=>r.title.toLowerCase()===t.toLowerCase()):null;
 const picker=()=>{const w=weeks(),i=w.indexOf(S.week);return`<div class="pick"><select id="s-week" aria-label="Week">${w.slice().reverse().map(x=>`<option value="${x}"${x===S.week?' selected':''}>Week of ${dm(startOf(x))}</option>`).join('')}</select><button data-week="${w[i-1]||''}" aria-label="Earlier week"${i<1?' disabled':''}>‹</button><button data-week="${w[i+1]||''}" aria-label="Later week"${i>w.length-2?' disabled':''}>›</button></div>`};
 const isFav=r=>{const f=D.favs.find(x=>x[0]===r.title);return f?f[1]:r.section==='Favourites'},group=r=>isFav(r)?'Favourites':r.section==='Favourites'?'Other meals':r.section;
@@ -88,14 +96,14 @@ const box=(on,attr,text,sub)=>`<button class="tick" role="checkbox" aria-checked
 
 function mealRow(p){const open=S.open===p[P.id],now=p[0]===D.today,edit=S.edit===p[P.id],same=inWeek().filter(x=>x[1]===p[1]&&x[8]!==p[8]);
   const who=[[D.who[0],p[P.a]],[D.who[1],p[P.b]]].filter(x=>x[1]);
-  return`<div class="item${now?' now':''}"><button class="meal" data-open="${esc(p[8])}" aria-expanded="${open}"><span class="day"><small>${now?'Today':wd(p[0])}</small>${+p[0].slice(8)}</span><span><b>${esc(p[2])}</b>${p[P.ok]==='Yes'?'':'<span class="mute over">Not checked against the family rules yet</span>'}</span></button>
+  return`<div class="item${now?' now':''}${p[P.done]?' done':''}">${S.tab==='week'?'<div class="had">':''}<button class="meal" data-open="${esc(p[8])}" aria-expanded="${open}"><span class="day"><small>${now?'Today':wd(p[0])}</small>${+p[0].slice(8)}</span><span><b>${esc(p[2])}</b>${p[P.ok]==='Yes'?'':'<span class="mute over">Not checked against the family rules yet</span>'}</span></button>${S.tab==='week'?`<button class="tick" role="checkbox" aria-checked="${!!p[P.done]}" data-eaten="${esc(p[8])}" aria-label="Had ${esc(p[2])}"><i></i></button></div>`:''}
   ${open?`<div class="more">${S.edit==='mv:'+p[8]?dateForm(p[0],'Cook this on. Later meals move by the same number of days.'):edit?`<form id="f-meal"><label for="i-meal">Pick a recipe, or type anything</label><input class="field" id="i-meal" list="l-rec" autocomplete="off" maxlength="200" value="${esc(S.draft.meal||'')}"><datalist id="l-rec">${(R||[]).map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist><p class="mute" style="margin-bottom:10px">${p[0]<D.today?'This day has passed, so the shopping list stays as it is.':'The shopping lists change to match.'}</p><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`:
   `<dl>${who.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><div class="acts">${recipe(p[P.rec])?`<button class="fill" data-rec="${esc(p[P.rec])}">Recipe</button>`:''}<button data-edit="${esc(p[8])}">Change meal</button><button data-move="mv:${esc(p[8])}">Move day</button>${same.length?`<select id="s-swap" data-id="${esc(p[8])}" aria-label="Swap with another day"><option value="">Swap with…</option>${same.map(x=>`<option value="${esc(x[8])}">${wd(x[0])}: ${esc(x[2])}</option>`).join('')}</select>`:''}</div>`}</div>`:''}</div>`}
 
 // Meals that were changed, and what that did to the lists. Claude does the updating and writes back what changed
 const listing=()=>(D.lists||[]).filter(x=>x[2]===S.week&&(x[6]==='New'||x[6]==='Working'));
 function changes(){const now=listing(),done=(D.lists||[]).filter(x=>x[2]===S.week&&(x[6]==='Done'||x[6]==='Problem')&&x[0].slice(0,10)>=addD(D.today,-2)).slice(-2).reverse();
-  return(now.length?`<p class="warn" role="status"><b>Updating the lists</b><br>${now.map(x=>`${esc(x[5])} instead of ${esc(x[4])}.`).join('<br>')}<br>${D.quick?'This usually takes a few minutes.':'This is done in the evening, around 9pm.'}</p>`:'')+done.map(x=>`<p class="warn"><b>${x[6]==='Done'?'Lists updated for':'Lists not updated for'} ${esc(x[5])}</b><br>${esc(x[7])}</p>`).join('')}
+  return(now.length?`<p class="warn" role="status"><b>Updating the lists</b><br>${now.map(x=>x[4]?`${esc(x[5])} instead of ${esc(x[4])}.`:'Your lists are being made from the meals you chose.').join('<br>')}<br>${D.quick?'This usually takes a few minutes.':'This is done in the evening, around 9pm.'}</p>`:'')+done.map(x=>`<p class="warn"><b>${!x[4]?x[6]==='Done'?'Your lists are ready':'Your lists aren’t finished':`${x[6]==='Done'?'Lists updated for':'Lists not updated for'} ${esc(x[5])}`}</b><br>${esc(x[7])}</p>`).join('')}
 // The Tesco button. The script writes the request in the sheet and wakes Claude, which reports back there.
 let asking=0;
 function tesco(){const day=slot(startOf(S.week)),t=(D.tesco||[]).filter(x=>x[0]===S.week).at(-1),busy=t&&t[3],can=D.shopper&&day&&inWeek().length&&!(D.tesco||[]).some(x=>x[3]);if(!t&&!can)return'';
@@ -106,18 +114,35 @@ async function askTesco(){if(asking)return;asking=1;toast('');const week=S.week,
   if(r.error)toast({SETUP:'The link to Claude isn’t set up yet.',LATE:'It’s too late to book the night before this plan.',FIRE:'Couldn’t reach Claude. Try again in a few minutes.',NET:'Couldn’t tell if that went through. Check your connection, then refresh.'}[r.error]||'That didn’t work. Refresh and try again.');
   if(r.error)refresh()}
 
+// The parts that This week and Week ahead share
+const starts=()=>`<div style="padding-top:18px">${S.edit==='start'?dateForm(startOf(S.week),'Start this plan on. Every meal moves with it.'):`<p style="margin:0">Starts ${long(startOf(S.week))} <button class="txt" data-move="start">Change start date</button></p>${slot(startOf(S.week))?`<p class="mute" style="margin:4px 0 0">${slot(startOf(S.week))}</p>`:''}${doubles()?`<p class="over" style="margin:4px 0 0">${dbl(doubles(),doubles()>1?'have':'has')}</p>`:''}`}</div>`;
+const plan=w=>{const din=w.filter(p=>p[1]!=='Lunch'),lun=w.filter(p=>p[1]==='Lunch');return starts()+(din.length?`<section><h2>Dinners</h2>${din.map(mealRow).join('')}</section>`:'')+(lun.length?`<section><h2>Lunches</h2>${lun.map(mealRow).join('')}</section>`:'')};
+const extras=()=>{const ns=D.notes.filter(n=>n[0]&&n[0]===S.week);return[...new Set(ns.map(n=>n[1]))].map(h=>`<section><h2>${esc(h)}</h2><ul style="padding-left:20px;margin:8px 0">${ns.filter(n=>n[1]===h).map(n=>`<li>${esc(n[2])}</li>`).join('')}</ul></section>`).join('')};
+// Choosing next week: two options a day, or any recipe, or anything typed
+const options=()=>inWeek().length?[]:D.ahead.filter(r=>mon(r[2].slice(0,10))===S.week).sort(byDay);
+const chosen=r=>r[5]==='1'?r[3]:r[5]==='2'?r[4]:r[5]==='Other'&&r[6]?[r[6],'','','Chosen in the app',r[7],r[7]?'Yes':'No']:null;
+const radio=(r,k,text,sub,rec)=>`<div class="line"><button class="tick" role="radio" aria-checked="${r[5]===k}" data-pick-id="${esc(r[2])}" data-choice="${k}"><i></i><span><b>${esc(text)}</b>${sub?`<br><span class="mute">${esc(sub)}</span>`:''}</span></button>${rec&&recipe(rec)?`<button class="x" data-rec="${esc(rec)}" aria-label="Recipe for ${esc(text)}">Recipe</button>`:''}</div>`;
+function optRow(r){const name=`${long(r[0])}${r[1]==='Lunch'?', lunch':''}`,sub=c=>[/^New/.test(c[3])?'New.':'',...D.who.map((n,i)=>c[i+1]&&c[i+1]!=='Same'?`${n}: ${c[i+1]}.`:'')].filter(Boolean).join(' '),edit=S.edit==='pick:'+r[2];
+  return`<div class="opt"><h3>${name}</h3><div role="radiogroup" aria-label="${name}">${r[3][0]?radio(r,'1',r[3][0],sub(r[3]),r[3][4]):''}${r[4][0]?radio(r,'2',r[4][0],sub(r[4]),r[4][4]):''}${radio(r,'Other',r[5]==='Other'?r[6]:'Something else',r[5]==='Other'?'Tap to change':'',r[5]==='Other'?r[7]:'')}</div>${edit?`<form id="f-pick"><select id="s-any" data-id="${esc(r[2])}" aria-label="Choose any recipe"><option value="">Choose any recipe…</option>${[...new Set((R||[]).map(group))].sort((a,b)=>(b==='Favourites')-(a==='Favourites')).map(g=>`<optgroup label="${esc(g)}">${R.filter(x=>group(x)===g).map(x=>`<option>${esc(x.title)}</option>`).join('')}</optgroup>`).join('')}</select><input class="field" id="i-meal" aria-label="Or type a meal" placeholder="Or type anything, such as eating out" autocomplete="off" maxlength="200" value="${esc(S.draft.meal||'')}"><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`:''}</div>`}
+const pickIt=(id,choice,meal='',rec='')=>{const r=D.ahead.find(x=>x[2]===id);if(!r)return;S.edit='';S.draft.meal='';act({pick:{id,choice,meal,recipe:rec}},'',{pick:{id,choice:r[5],meal:r[6],recipe:r[7]}})};
+
 const V={
-week(){pickWeek();const w=inWeek(),din=w.filter(p=>p[1]!=='Lunch'),lun=w.filter(p=>p[1]==='Lunch'),t=din.find(p=>p[0]===D.today),always=D.notes.filter(n=>!n[0]),ns=D.notes.filter(n=>n[0]===S.week);
-  $('#head').innerHTML=picker()+(t?`<p class="say" style="margin:0 0 4px">Tonight</p><p class="big">${esc(t[2])}</p>`:`<p class="big">${din.length?`${din.length} dinner${din.length>1?'s':''} planned`:'No plan yet'}</p>`)+always.map(n=>`<p class="say">${esc(n[2])}</p>`).join('');
-  $('#main').innerHTML=(w.length?`<div style="padding-top:18px">${S.edit==='start'?dateForm(startOf(S.week),'Start this plan on. Every meal moves with it.'):`<p style="margin:0">Starts ${long(startOf(S.week))} <button class="txt" data-move="start">Change start date</button></p>${slot(startOf(S.week))?`<p class="mute" style="margin:4px 0 0">${slot(startOf(S.week))}</p>`:''}${doubles()?`<p class="over" style="margin:4px 0 0">${dbl(doubles(),doubles()>1?'have':'has')}</p>`:''}`}</div>`:'')+(din.length?`<section><h2>Dinners</h2>${din.map(mealRow).join('')}</section>`:'<p class="warn">The plan for this week hasn’t been added yet.</p>')+(lun.length?`<section><h2>Lunches</h2>${lun.map(mealRow).join('')}</section>`:'')+
-  [...new Set(ns.map(n=>n[1]))].map(h=>`<section><h2>${esc(h)}</h2><ul style="padding-left:20px;margin:8px 0">${ns.filter(n=>n[1]===h).map(n=>`<li>${esc(n[2])}</li>`).join('')}</ul></section>`).join('')},
+week(){const w=inWeek(),t=w.find(p=>p[1]!=='Lunch'&&p[0]===D.today),had=w.filter(p=>p[P.done]).length,over=w.length&&datesOf(S.week).at(-1)<D.today;
+  $('#head').innerHTML=(w.length?`<p class="say" style="margin:0 0 4px">${t?'Tonight':`Week of ${dm(startOf(S.week))}`}</p>`:'')+`<p class="big">${t?esc(t[2]):!w.length?'No plan for this week':over?'This plan has finished':`Starts ${long(startOf(S.week))}`}</p>`+(w.length?`<p class="say">${had?`${had} of ${w.length} meals done.`:'Tick off each meal once you’ve had it.'}</p>`:'')+D.notes.filter(n=>!n[0]).map(n=>`<p class="say">${esc(n[2])}</p>`).join('');
+  $('#main').innerHTML=(w.length?plan(w):`<p class="warn">Choose your next meals on Week ahead.</p>`)+extras()},
+ahead(){const w=inWeek(),o=options(),left=o.filter(r=>!chosen(r)).length;
+  $('#head').innerHTML=`<p class="say" style="margin:0 0 4px">Week ahead</p><p class="big">${!S.week?'Nothing to choose yet':`${dm(startOf(S.week))} to ${dm(datesOf(S.week).at(-1))}`}</p>`+(o.length?`<p class="say">${left?`${o.length-left} of ${o.length} meals chosen.`:'All chosen. Make the lists when you’re both happy.'}</p>`:'');
+  if(!S.week)return $('#main').innerHTML='<p class="warn">Two options for each day arrive on Thursday evening.</p>';
+  if(w.length)return $('#main').innerHTML=changes()+`<div class="acts" style="margin-top:18px"><button class="fill" data-lists="1">Go to the shopping lists</button></div>`+plan(w)+extras();
+  const sec=(h,l)=>l.length?`<section><h2>${h}</h2>${l.map(optRow).join('')}</section>`:'';
+  $('#main').innerHTML=starts()+sec('Dinners',o.filter(r=>r[1]!=='Lunch'))+sec('Lunches',o.filter(r=>r[1]==='Lunch'))+`<div style="padding-top:22px"><button class="btn fill" data-make="1"${left?' disabled':''}>${left?`Choose ${left} more to make the lists`:'Make the shopping lists'}</button><p class="mute" style="margin-top:8px">You can still change a meal afterwards, and the lists will follow.</p></div>`},
 recipes(){const r=recipe(S.rec);
   if(r){$('#head').innerHTML=`<button class="txt" data-back="1">Back to ${S.back==='week'?'the week':'all recipes'}</button><p class="big">${esc(r.title)}</p><div class="acts" style="margin-top:12px"><button data-fav="${esc(r.title)}" data-on="${isFav(r)?'':1}">${isFav(r)?'Remove from favourites':'Add to favourites'}</button><button data-ask="1" aria-expanded="${S.edit==='ask'}">Update recipe</button></div>`;
     let h='',last='';for(const[k,t]of r.parts){if(k!==last){if(last!==''&&last!=='p')h+=`</${last}>`;if(k!=='p')h+=`<${k}>`;last=k}h+=k==='p'?`<p>${esc(t)}</p>`:`<li>${esc(t)}</li>`}if(last&&last!=='p')h+=`</${last}>`;
     return $('#main').innerHTML=asks(r.title)+`<div class="body">${h}</div>`}
   $('#head').innerHTML=`<p class="big">Recipes</p><input class="field" id="i-q" type="search" aria-label="Search recipes" placeholder="Search by name or ingredient" value="${esc(S.q)}" style="margin:12px 0 0">`;
   $('#main').innerHTML=`<div id="photos">${photos()}</div><div id="list"></div>`;list()},
-shop(){pickWeek();const all=D.shop.filter(s=>s[0]===S.week),low=D.low.filter(x=>x[1]),left=k=>all.filter(s=>s[1]===k&&!s[4]).length+(k==='Tesco'?low.length:0),l=all.filter(s=>s[1]===S.shop),got=l.filter(s=>s[4]).length,n=l.length+(S.shop==='Tesco'?low.length:0);
+shop(){const all=D.shop.filter(s=>s[0]===S.week),low=D.low.filter(x=>x[1]),left=k=>all.filter(s=>s[1]===k&&!s[4]).length+(k==='Tesco'?low.length:0),l=all.filter(s=>s[1]===S.shop),got=l.filter(s=>s[4]).length,n=l.length+(S.shop==='Tesco'?low.length:0);
   $('#head').innerHTML=picker()+`<div class="seg">${['Tesco','Unicorn'].map(k=>`<button data-shop="${k}" aria-pressed="${k===S.shop}">${k}<strong>${left(k)} to get</strong></button>`).join('')}</div>`+(S.shop==='Tesco'&&slot(startOf(S.week))?`<p class="say">${slot(startOf(S.week))}</p>`:'');
   const row=s=>`<div class="line">${box(s[4],`data-tick="${esc(s[6])}"`,s[3],s[6].startsWith('app-')&&s[5]?'Added by '+s[5]:'')}${s[6].startsWith('app-')?`<button class="x" data-del="${esc(s[6])}" aria-label="Remove ${esc(s[3])}">Remove</button>`:''}</div>`;
   const groups=[...new Set(l.map(s=>s[2]))].map(g=>[g,l.filter(s=>s[2]===g&&!(S.hide&&s[4]))]).filter(g=>g[1].length);
@@ -150,7 +175,7 @@ function list(){const el=$('#list');if(!el)return;if(!R)return el.innerHTML=`<p 
   el.innerHTML=[...new Set(f.map(group))].sort((a,b)=>(b==='Favourites')-(a==='Favourites')).map(s=>`<section><h2>${esc(s)}</h2>${f.filter(r=>group(r)===s).map(r=>`<button class="rec" data-rec="${esc(r.title)}">${esc(r.title)}${r.parts[0]?.[0]==='p'&&r.parts[0][1].length<130?`<small>${esc(r.parts[0][1])}</small>`:''}</button>`).join('')}</section>`).join('')||'<p class="warn">No recipes match that.</p>'}
 function draw(top){$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}"${k===S.tab?' aria-current="page"':''}>${v}</button>`).join('');
   const f=document.activeElement?.id,pos=f&&'selectionStart'in document.activeElement?document.activeElement.selectionStart:null;
-  V[S.tab]();if(!(S.tab==='recipes'&&S.rec))$('#main').insertAdjacentHTML('beforeend',`<p class="mute note">${NOTE()}</p>`);
+  setWeek();V[S.tab]();if(!(S.tab==='recipes'&&S.rec))$('#main').insertAdjacentHTML('beforeend',`<p class="mute note">${NOTE()}</p>`);
   if(f&&$('#'+f)){$('#'+f).focus({preventScroll:true});if(pos!==null)try{$('#'+f).setSelectionRange(pos,pos)}catch(_){}}if(top)scrollTo(0,0)}
 let tt;function toast(text,undo){clearTimeout(tt);const t=$('#toast');t.hidden=!text;t.textContent='';if(!text)return;t.append(Object.assign(document.createElement('span'),{textContent:text}));
   if(undo){const b=Object.assign(document.createElement('button'),{textContent:'Undo'});b.onclick=()=>{toast('');act(undo)};t.append(b)}tt=setTimeout(()=>toast(''),undo?8000:5000)}
@@ -163,8 +188,11 @@ function apply(a){if(a.tick!==undefined){const s=D.shop.find(x=>x[6]===a.tick);i
   else if(a.fav!==undefined){const f=D.favs.find(x=>x[0]===a.fav);if(f)f[1]=a.on;else D.favs.push([a.fav,a.on])}
   else if(a.add)D.shop.push([a.add.week,a.add.shop,'Added by us',a.add.item,false,'',a.add.id]);
   else if(a.del!==undefined)D.shop=D.shop.filter(x=>x[6]!==a.del);
-  else if(a.put){const p=D.plan.find(x=>x[8]===a.put.id);if(p){const was=p[2],now=a.put.cells[0];p.splice(2,6,...a.put.cells);if(was!==now&&p[0]>=D.today){D.lists=D.lists||[];const c=D.lists.find(x=>x[3]===p[8]&&x[6]==='New');if(!c)D.lists.push([D.today,'',pw(p),p[8],was,now,'New','']);else if(c[4]===now)D.lists.splice(D.lists.indexOf(c),1);else c[5]=now}}}
-  else if(a.move)for(const[i,d]of a.move){const p=D.plan.find(x=>x[8]===i);if(p)p[0]=d}
+  else if(a.put){const p=D.plan.find(x=>x[8]===a.put.id);if(p){const was=p[2],now=a.put.cells[0];p.splice(2,6,...a.put.cells);if(was!==now&&p[0]>=D.today&&!(D.lists||[]).some(x=>x[3]===pw(p)+'-all'&&x[6]==='New')){D.lists=D.lists||[];const c=D.lists.find(x=>x[3]===p[8]&&x[6]==='New');if(!c)D.lists.push([D.today,'',pw(p),p[8],was,now,'New','']);else if(c[4]===now)D.lists.splice(D.lists.indexOf(c),1);else c[5]=now}}}
+  else if(a.move)for(const[i,d]of a.move){const p=D.plan.find(x=>x[8]===i)||D.ahead.find(x=>x[2]===i);if(p)p[0]=d}
+  else if(a.eaten!==undefined){const p=D.plan.find(x=>x[8]===a.eaten);if(p)p[9]=a.on}
+  else if(a.pick){const r=D.ahead.find(x=>x[2]===a.pick.id);if(r)r.splice(5,3,a.pick.choice,a.pick.meal,a.pick.recipe)}
+  else if(a.make){D.plan.push(...D.ahead.filter(r=>mon(r[2].slice(0,10))===a.make).map(r=>[r[0],r[1],...chosen(r),r[2],false]));(D.lists=D.lists||[]).push([D.today,'',a.make,a.make+'-all','','Whole plan','New',''])}
   else if(a.ask)D.asks=[...(D.asks||[]),[D.today,'',a.ask.recipe,a.ask.text,'New','',a.ask.id]];
   else if(a.unask!==undefined)D.asks=(D.asks||[]).filter(x=>x[6]!==a.unask);
   else if(a.swap){const[x,y]=a.swap.map(i=>D.plan.find(p=>p[8]===i));if(x&&y){const c=x.slice(2,8);x.splice(2,6,...y.slice(2,8));y.splice(2,6,...c)}}}
@@ -174,18 +202,21 @@ function act(a,said,undo){apply(a);draw();if(said)toast(said,undo);waiting++;gen
   queue=queue.then(async()=>{const r=await send({act:a});waiting--;if(!D||!r.error)return;
     toast(r.error==='NET'?'That didn’t save. Check your connection and try again.':'That didn’t save, so the list has been refreshed.');
     if(r.error==='NET')unsaved(a,undo);else if(!waiting)refresh()})}
-function unsaved(a,undo){if(a.unask!==undefined)return load();if(a.ask){S.draft.ask=a.ask.text;if(S.rec===a.ask.recipe)S.edit='ask'}if(a.stock)S.draft.low=a.stock;apply(a.add?{del:a.add.id}:undo||{...a,on:!a.on});draw()}
+function unsaved(a,undo){if(a.unask!==undefined)return load();if(a.ask){S.draft.ask=a.ask.text;if(S.rec===a.ask.recipe)S.edit='ask'}if(a.stock)S.draft.low=a.stock;if(a.make){D.plan=D.plan.filter(p=>pw(p)!==a.make);D.lists=D.lists.filter(x=>x[3]!==a.make+'-all');return draw()}apply(a.add?{del:a.add.id}:undo||{...a,on:!a.on});draw()}
 const newId=()=>'app-'+[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='i-q'){S.q=e.target.value;drawPhotos();list()}else if(i==='i-note')S.draft.note=e.target.value;else if(i==='i-ask')S.draft.ask=e.target.value;else if(i==='i-add')S.draft.add=e.target.value;else if(i==='i-low')S.draft.low=e.target.value;else if(i==='i-meal')S.draft.meal=e.target.value;else if(i==='i-date'){S.draft.date=e.target.value;if($('#mv'))$('#mv').textContent=mvNote()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='i-file'){const f=[...t.files];t.value='';if(D)picked(f)}else if(t.id==='s-week'){S.week=t.value;S.open=null;S.edit='';draw()}else if(t.id==='s-swap'&&t.value){const s=[t.dataset.id,t.value];S.open=null;act({swap:s},'Meals swapped.',{swap:s})}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='i-file'){const f=[...t.files];t.value='';if(D)picked(f)}else if(t.id==='s-any'&&t.value){pickIt(t.dataset.id,'Other',t.value,t.value)}else if(t.id==='s-week'){S.sw=t.value;S.open=null;S.edit='';draw()}else if(t.id==='s-swap'&&t.value){const s=[t.dataset.id,t.value];S.open=null;act({swap:s},'Meals swapped.',{swap:s})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;const d=b.dataset;
-  if(d.tab){S.tab=d.tab;S.rec='';S.edit='';S.open=null;draw(1)}else if(d.week){S.week=d.week;S.open=null;S.edit='';draw()}
+  if(d.tab){S.tab=d.tab;S.rec='';S.edit='';S.open=null;draw(1)}else if(d.week){S.sw=d.week;S.open=null;S.edit='';draw()}
   else if(d.open!==undefined){S.open=S.open===d.open?null:d.open;S.edit='';draw()}
   else if(d.rec){S.edit='';S.draft.ask='';S.back=S.tab;S.rec=d.rec;S.tab='recipes';draw(1)}else if(d.back){S.tab=S.back||'recipes';S.rec='';S.edit='';draw(1)}
   else if(d.move){S.edit=d.move;S.draft.date='';draw();$('#i-date').focus()}
   else if(d.ask){S.edit=S.edit==='ask'?'':'ask';draw();$('#i-ask')?.focus()}else if(d.unask)act({unask:d.unask},'Cancelled.')
   else if(d.tesco){S.edit='tesco';draw()}else if(d.go)askTesco()
+  else if(d.eaten)act({eaten:d.eaten,on:b.getAttribute('aria-checked')!=='true'});
+  else if(d.choice==='Other'){const r=D.ahead.find(x=>x[2]===d.pickId);S.edit='pick:'+d.pickId;S.draft.meal=r&&r[5]==='Other'&&!r[7]?r[6]:'';draw()}else if(d.choice)pickIt(d.pickId,d.choice)
+  else if(d.make){const w=S.week;S.sw=w;S.tab='shop';act({make:w});scrollTo(0,0)}else if(d.lists){S.sw=S.week;S.tab='shop';draw(1)}
   else if(d.edit){S.edit=d.edit;S.draft.meal='';draw();$('#i-meal').focus()}else if(d.cancel){S.edit='';draw()}
   else if(d.shop){S.shop=d.shop;S.edit='';S.draft.add='';draw()}else if(d.hide){S.hide=!S.hide;draw()}
   else if(d.tick)act({tick:d.tick,on:b.getAttribute('aria-checked')!=='true'});
@@ -202,12 +233,13 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
   if(f==='f-add'){const item=$('#i-add').value.trim();if(!item)return;S.draft.add='';$('#i-add').value='';act({add:{id:newId(),week:S.week,shop:S.shop,item}},'Added to the '+S.shop+' list.')}
   if(f==='f-low'){const item=$('#i-low').value.trim();if(!item)return;S.draft.low='';$('#i-low').value='';const s=D.low.find(x=>x[0].toLowerCase()===item.toLowerCase());
     return s?act({low:s[0],on:true},'That’s already here, so it’s been ticked.',{low:s[0],on:s[1]}):act({stock:item,on:true},'Added, and ticked so it goes on the Tesco list.',{unstock:item})}
-  if(f==='f-move'){const m=moving(),was=m.map(x=>[x[0],D.plan.find(p=>p[8]===x[0])[0]]);S.edit='';S.draft.date='';if(!m.length||m[0][1]===was[0][1])return draw();
+  if(f==='f-move'){const m=moving(),was=m.map(x=>[x[0],allRows().find(p=>p[8]===x[0])[0]]);S.edit='';S.draft.date='';if(!m.length||m[0][1]===was[0][1])return draw();
     return act({move:m},'Dates changed.',{move:was})}
+  if(f==='f-pick'){const m=$('#i-meal').value.trim(),r=recipe(m);if(m)pickIt(S.edit.slice(5),'Other',r?r.title:m,r?r.title:'');return}
   if(f==='f-meal'){const m=$('#i-meal').value.trim(),p=D.plan.find(x=>x[8]===S.edit);if(!m||!p)return;const r=recipe(m);S.edit='';S.draft.meal='';
     act({put:{id:p[8],cells:[r?r.title:m,'','','Changed in the app',r?r.title:'',r?'Yes':'No']}},p[0]<D.today?'Meal changed.':D.quick?'Meal changed. The shopping lists will catch up in a few minutes.':'Meal changed. The shopping lists will be updated this evening.',{put:{id:p[8],cells:p.slice(2,8)}})}});
 
-function start(d){D=d;$('#gate').hidden=true;$('#app').hidden=false;draw()}
+function start(d){D=d;D.ahead=D.ahead||[];$('#gate').hidden=true;$('#app').hidden=false;draw()}
 function gate(text,mode){$('#app').hidden=true;$('#main').innerHTML='';$('#gate').hidden=false;$('#msg').textContent=text;$('#go').hidden=!mode;$('#go').dataset.mode=mode||'';$('#go').textContent=mode==='retry'?'Try again':'Sign in with Google'}
 const get=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(_){}};
 /*LIVE*/
@@ -246,14 +278,14 @@ async function load(){if(!cred)return gate('Sign in to see your meals.','in');
 const refresh=()=>load();
 async function getRecipes(){const r=await post({...cred,recipes:1});if(!cred)return;if(WHY[r.error])return out(r.error);
   if(r.error)rerr=r.error;else{R=r.recipes;rerr='';keep()}
-  if(S.tab==='recipes')S.rec?draw():list();else if(S.tab==='week'&&!S.edit)draw()}
+  if(S.tab==='recipes')S.rec?draw():list();else if((S.tab==='week'||S.tab==='ahead')&&!S.edit)draw()}
 async function send(q){const r=await post({...cred,...q});if(!cred)return r;if(WHY[r.error])out(r.error);else if(!r.error)keep();return r}
 const bad=returned();if(!cred&&get('meals-session'))cred={session:get('meals-session')};if(bad&&!cred)gate(bad,'in');else load();
 // Picks up the other person's changes: when the app is reopened, and every so often on the shopping list
 let seen=Date.now();const quiet=()=>D&&!waiting&&!S.edit&&!S.draft.add&&!S.draft.low&&!pics.length;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)seen=Date.now();else if(quiet()&&Date.now()-seen>3e4){load();getRecipes()}});
 const due=()=>D.quick&&S.tab==='recipes'&&(D.asks.some(x=>x[4]==='New')||D.photos.some(x=>x[3]==='New'));
-setInterval(async()=>{if(document.hidden||!quiet())return;if(S.tab==='shop')load();else if(due()){await load();if(D)getRecipes()}},45e3);
+setInterval(async()=>{if(document.hidden||!quiet())return;if(S.tab==='shop'||S.tab==='ahead')load();else if(due()){await load();if(D)getRecipes()}},45e3);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /*END*/
 }</script></body></html>
