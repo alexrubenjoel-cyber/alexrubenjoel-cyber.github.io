@@ -56,6 +56,7 @@ nav button{padding:0;min-height:56px;font-weight:600;font-size:15px;color:var(--
 main{padding-bottom:130px}
 #gate{max-width:380px;margin:auto;padding:18vh 22px}#gate h1{font-size:34px;line-height:1.05;margin-bottom:10px}#gate button{margin-top:18px;width:100%;min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center}
 [hidden]{display:none!important}
+#toast button{white-space:nowrap;flex:none}
 </style></head><body>
 <form id="gate"><h1>Meal Planner</h1><p id="msg" class="mute" role="status">Getting your meals…</p><button id="go" hidden>Sign in with Google</button></form>
 <div id="app" hidden><header><div class="in" id="head"></div></header><main class="in" id="main"></main>
@@ -122,7 +123,7 @@ shop(){pickWeek();const all=D.shop.filter(s=>s[0]===S.week),low=D.low.filter(x=>
   ${S.shop==='Tesco'&&low.length?`<section><h2>Running low</h2>${low.map(x=>`<div class="line">${box(false,`data-low="${esc(x[0])}" data-on=""`,x[0],'Tick when you’ve got it')}</div>`).join('')}</section>`:''}
   ${groups.map(g=>`<section><h2>${esc(g[0])}</h2>${g[1].map(row).join('')}</section>`).join('')||(low.length&&S.shop==='Tesco'?'':`<p class="warn">${l.length?'All done.':'Nothing on this list yet.'}</p>`)}`},
 low(){const n=D.low.filter(x=>x[1]).length;$('#head').innerHTML=`<p class="big">${n?`${n} running low`:'Nothing running low'}</p><p class="say">Tick what you’re short of and it goes on the Tesco list.</p>`;
-  $('#main').innerHTML=`<section>${D.low.map(x=>`<div class="line">${box(x[1],`data-low="${esc(x[0])}" data-on="${x[1]?'':1}"`,x[0]).replace('class="got"','')}</div>`).join('')}</section>`}};
+  $('#main').innerHTML=`<form id="f-low" class="add"><input class="field" id="i-low" aria-label="Add a new item to this list" placeholder="Add a new item" autocomplete="off" maxlength="200" value="${esc(S.draft.low||'')}"><button class="btn fill">Add</button></form><section>${[...D.low.filter(x=>x[2]).reverse(),...D.low.filter(x=>!x[2])].map(x=>`<div class="line">${box(x[1],`data-low="${esc(x[0])}" data-on="${x[1]?'':1}"`,x[0],x[2]?'Added by '+x[2]:'').replace('class="got"','')}${x[2]?`<button class="x" data-unstock="${esc(x[0])}" aria-label="Remove ${esc(x[0])}">Remove</button>`:''}</div>`).join('')}</section>`}};
 // Updates to a recipe, asked for in plain words. The script only writes them down; the recipes doc is changed later
 function asks(title){const mine=(D.asks||[]).filter(x=>x[2]===title).slice(-3).reverse(),st=x=>x[4]==='New'?D.quick?'Sent to Claude. This usually takes a few minutes, or until this evening at the latest.':'Waiting. Updates are made in the evening, around 9pm.':x[4]==='Done'?'Done. '+x[5]:x[4]==='Question'?x[5]+' Tap Update recipe to answer.':x[5]||'This couldn’t be done.';
   return`<div id="asks">${S.edit==='ask'?`<form id="f-ask"><label for="i-ask"><b>What should change?</b></label><p class="mute" style="margin:2px 0 8px">Say it in your own words. It’s checked against the family rules first.</p><textarea class="field" id="i-ask" rows="3" maxlength="500" required placeholder="Such as: show the butter in grams">${esc(S.draft.ask||'')}</textarea><div class="acts"><button class="fill">Send</button><button type="button" data-cancel="1">Cancel</button></div></form>`:''}${mine.map(x=>`<div class="warn"><b>${esc(x[3])}</b><br>${esc(st(x))}${x[1]?` <span class="mute">Asked by ${esc(x[1])}</span>`:''}${x[4]==='New'?`<br><button class="txt" data-unask="${esc(x[6])}">Cancel this</button>`:''}</div>`).join('')}</div>`}
@@ -153,6 +154,8 @@ let tt;function toast(text,undo){clearTimeout(tt);const t=$('#toast');t.hidden=!
 // Applies a change to what is on screen. The script does the same thing to the sheet.
 function apply(a){if(a.tick!==undefined){const s=D.shop.find(x=>x[6]===a.tick);if(s)s[4]=a.on}
   else if(a.low!==undefined){const s=D.low.find(x=>x[0]===a.low);if(s)s[1]=a.on}
+  else if(a.stock!==undefined)D.low.push([a.stock,a.on,a.by||'us']);
+  else if(a.unstock!==undefined)D.low=D.low.filter(x=>x[0]!==a.unstock);
   else if(a.fav!==undefined){const f=D.favs.find(x=>x[0]===a.fav);if(f)f[1]=a.on;else D.favs.push([a.fav,a.on])}
   else if(a.add)D.shop.push([a.add.week,a.add.shop,'Added by us',a.add.item,false,'',a.add.id]);
   else if(a.del!==undefined)D.shop=D.shop.filter(x=>x[6]!==a.del);
@@ -167,10 +170,10 @@ function act(a,said,undo){apply(a);draw();if(said)toast(said,undo);waiting++;gen
   queue=queue.then(async()=>{const r=await send({act:a});waiting--;if(!D||!r.error)return;
     toast(r.error==='NET'?'That didn’t save. Check your connection and try again.':'That didn’t save, so the list has been refreshed.');
     if(r.error==='NET')unsaved(a,undo);else if(!waiting)refresh()})}
-function unsaved(a,undo){if(a.unask!==undefined)return load();if(a.ask){S.draft.ask=a.ask.text;if(S.rec===a.ask.recipe)S.edit='ask'}apply(a.add?{del:a.add.id}:undo||{...a,on:!a.on});draw()}
+function unsaved(a,undo){if(a.unask!==undefined)return load();if(a.ask){S.draft.ask=a.ask.text;if(S.rec===a.ask.recipe)S.edit='ask'}if(a.stock)S.draft.low=a.stock;apply(a.add?{del:a.add.id}:undo||{...a,on:!a.on});draw()}
 const newId=()=>'app-'+[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
-document.addEventListener('input',e=>{const i=e.target.id;if(i==='i-q'){S.q=e.target.value;drawPhotos();list()}else if(i==='i-note')S.draft.note=e.target.value;else if(i==='i-ask')S.draft.ask=e.target.value;else if(i==='i-add')S.draft.add=e.target.value;else if(i==='i-meal')S.draft.meal=e.target.value;else if(i==='i-date'){S.draft.date=e.target.value;if($('#mv'))$('#mv').textContent=mvNote()}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='i-q'){S.q=e.target.value;drawPhotos();list()}else if(i==='i-note')S.draft.note=e.target.value;else if(i==='i-ask')S.draft.ask=e.target.value;else if(i==='i-add')S.draft.add=e.target.value;else if(i==='i-low')S.draft.low=e.target.value;else if(i==='i-meal')S.draft.meal=e.target.value;else if(i==='i-date'){S.draft.date=e.target.value;if($('#mv'))$('#mv').textContent=mvNote()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='i-file'){const f=[...t.files];t.value='';if(D)picked(f)}else if(t.id==='s-week'){S.week=t.value;S.open=null;S.edit='';draw()}else if(t.id==='s-swap'&&t.value){const s=[t.dataset.id,t.value];S.open=null;act({swap:s},'Meals swapped.',{swap:s})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;const d=b.dataset;
   if(d.tab){S.tab=d.tab;S.rec='';S.edit='';S.open=null;draw(1)}else if(d.week){S.week=d.week;S.open=null;S.edit='';draw()}
@@ -183,6 +186,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.shop){S.shop=d.shop;S.edit='';S.draft.add='';draw()}else if(d.hide){S.hide=!S.hide;draw()}
   else if(d.tick)act({tick:d.tick,on:b.getAttribute('aria-checked')!=='true'});
   else if(d.low){const on=!!d.on;act({low:d.low,on},S.tab==='shop'?'Taken off the running low list.':'',{low:d.low,on:!on})}
+  else if(d.unstock){const s=D.low.find(x=>x[0]===d.unstock);act({unstock:s[0]},'Removed.',{stock:s[0],on:s[1],by:s[2]})}
   else if(d.fav){const on=!!d.on;act({fav:d.fav,on},on?'Added to favourites.':'Removed from favourites.',{fav:d.fav,on:!on})}
   else if(d.pick)$('#i-file').click();else if(d.nopics){pics=[];pid='';perr='';S.draft.note='';drawPhotos()}
   else if(d.del){const s=D.shop.find(x=>x[6]===d.del);act({del:d.del},'Removed.',{add:{id:newId(),week:s[0],shop:s[1],item:s[3]}})}
@@ -192,6 +196,8 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
   if(f==='f-photo')return sendPics();
   if(f==='f-ask'){const text=$('#i-ask').value.trim(),r=recipe(S.rec),id=newId();if(!text||!r)return;S.edit='';S.draft.ask='';return act({ask:{id,recipe:r.title,text}},D.quick?'Sent. This usually takes a few minutes.':'Sent. It’ll be done at the next evening check.',{unask:id})}
   if(f==='f-add'){const item=$('#i-add').value.trim();if(!item)return;S.draft.add='';$('#i-add').value='';act({add:{id:newId(),week:S.week,shop:S.shop,item}},'Added to the '+S.shop+' list.')}
+  if(f==='f-low'){const item=$('#i-low').value.trim();if(!item)return;S.draft.low='';$('#i-low').value='';const s=D.low.find(x=>x[0].toLowerCase()===item.toLowerCase());
+    return s?act({low:s[0],on:true},'That’s already here, so it’s been ticked.',{low:s[0],on:s[1]}):act({stock:item,on:true},'Added, and ticked so it goes on the Tesco list.',{unstock:item})}
   if(f==='f-move'){const m=moving(),was=m.map(x=>[x[0],D.plan.find(p=>p[8]===x[0])[0]]);S.edit='';S.draft.date='';if(!m.length||m[0][1]===was[0][1])return draw();
     return act({move:m},'Dates changed.',{move:was})}
   if(f==='f-meal'){const m=$('#i-meal').value.trim(),p=D.plan.find(x=>x[8]===S.edit);if(!m||!p)return;const r=recipe(m);S.edit='';S.draft.meal='';
@@ -240,7 +246,7 @@ async function getRecipes(){const r=await post({...cred,recipes:1});if(!cred)ret
 async function send(q){const r=await post({...cred,...q});if(!cred)return r;if(WHY[r.error])out(r.error);else if(!r.error)keep();return r}
 const bad=returned();if(!cred&&get('meals-session'))cred={session:get('meals-session')};if(bad&&!cred)gate(bad,'in');else load();
 // Picks up the other person's changes: when the app is reopened, and every so often on the shopping list
-let seen=Date.now();const quiet=()=>D&&!waiting&&!S.edit&&!S.draft.add&&!pics.length;
+let seen=Date.now();const quiet=()=>D&&!waiting&&!S.edit&&!S.draft.add&&!S.draft.low&&!pics.length;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)seen=Date.now();else if(quiet()&&Date.now()-seen>3e4){load();getRecipes()}});
 const due=()=>D.quick&&S.tab==='recipes'&&(D.asks.some(x=>x[4]==='New')||D.photos.some(x=>x[3]==='New'));
 setInterval(async()=>{if(document.hidden||!quiet())return;if(S.tab==='shop')load();else if(due()){await load();if(D)getRecipes()}},45e3);
