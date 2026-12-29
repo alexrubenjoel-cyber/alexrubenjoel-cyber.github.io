@@ -45,7 +45,7 @@ main{padding-bottom:96px}.note{padding-block:20px}
 #gate #old{background:none;color:inherit;text-decoration:underline;margin-top:6px}.txt{text-decoration:underline}
 .flow{position:relative;margin-top:14px}.flow svg{position:absolute;inset:0;height:100%}
 .flow .lab{position:absolute;padding:0;min-height:0;text-align:left;font-size:14px;line-height:1.2;font-weight:600;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}.flow .lab span{display:block;font-size:13px;font-weight:500;color:var(--mute)}
-.flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow .lab.two b{white-space:pre;overflow:visible}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
+.flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow .mid{text-align:center}.flow .lab.two b{white-space:pre;overflow:visible}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
 [hidden]{display:none!important}
 </style></head><body>
 <form id="gate"><h1>Household budget</h1><p id="msg" class="mute" role="status">Getting the latest figures…</p><button id="go" hidden>Sign in with Google</button><button id="old" type="button" hidden>Use the private link for now</button></form>
@@ -101,29 +101,37 @@ function area(el,A,sel){const w=el.clientWidth||340,h=190,L=48,B=22,t=A.map(a=>s
   `<polygon fill="var(--bar)" opacity=".25" points="${x(a0)},${h-B} ${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')} ${x(a1)},${h-B}"/><polyline fill="none" stroke="var(--bar)" stroke-width="3.5" stroke-linejoin="round" points="${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')}"/><circle cx="${x(tm[i])}" cy="${y(t[i])}" r="6" fill="var(--ink)"/>`+
   `<text x="${L}" y="${h-3}">${mShort(A[0].date)}</text><text x="${w}" y="${h-3}" text-anchor="end">${mShort(A.at(-1).date)}</text>`}
 
-// Money in and out for a period: who pays in, what it goes on, and a balancing flow so both sides match.
+// Money in and out for a period: who pays in, the type of spending, what it goes on, and a balancing flow so both sides match.
 // Anything that nets the other way (refunds, money taken back out of savings) moves to the other side.
-function flows(ms,group){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.includes(r[0])&&f(r))o[r[key]]=(o[r[key]]||0)+r[5]+r[6]});return Object.entries(o)};
-  const left=[],right=[],put=(n,v,c,open)=>{if(Math.abs(v)<.5)return;v<0?right.push({n,v:-v,c,open}):left.push({n,v,c,back:c==='var(--bar)'||group})};
-  const inG=r=>group==='Savings'?r[1]==='Savings':r[3]===group&&(r[1]==='Expense'||r[1]==='Capital Expense');
-  if(group){const c=group==='Savings'?'var(--ok)':'var(--bar)';by(inG,4).forEach(([n,v])=>put(n,v,c));
-    const net=sum(right.map(x=>x.v))-sum(left.map(x=>x.v));if(net>=.5)left.push({n:'Money in',v:net,c:'var(--ok)'})}
-  else{by(r=>r[1]==='Income',4).forEach(([n,v])=>put(n,v,'var(--ok)'));
-    by(r=>r[1]==='Expense'||r[1]==='Capital Expense',3).forEach(([n,v])=>put(n,v,'var(--bar)',uniq(D.rows.filter(r=>ms.includes(r[0])&&r[3]===n).map(r=>r[4])).length>1));
-    const sv=total(ms,r=>r[1]==='Savings');put(sv>0?'From savings':'Savings',sv,'var(--ok)',1)}
-  const size=(a,b)=>b.v-a.v;left.sort(size);right.sort(size);
-  if(!group){const gap=sum(left.map(x=>x.v))-sum(right.map(x=>x.v));if(gap>=.5)right.push({n:'Left over',v:gap,c:'var(--mute)'});else if(gap<=-.5)left.push({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'})}
-  return{left,right}}
-function sankey(el,{left,right},hub){const w=el.clientWidth||340,T=sum(right.map(x=>x.v)),k=300/T,B=9,R=w-(w<460?160:190),M=Math.round(R*(w<460?.56:.45)),LH=36;
-  // the left names sit above their bars, the right names beside them
+// pick is '' for everything, or JSON [type, super category] to look inside one group.
+function flows(ms,pick){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.includes(r[0])&&f(r)){const k=key(r);o[k]=(o[k]||0)+r[5]+r[6]}});return Object.entries(o)};
+  const left=[],right=[],out=r=>['Expense','Capital Expense','Savings'].includes(r[1]),size=(a,b)=>b.v-a.v,net=a=>sum(a.map(x=>x.v));
+  if(pick){const[t,s]=JSON.parse(pick),inG=r=>out(r)&&r[2]===t&&r[3]===s,c=D.rows.some(r=>inG(r)&&r[1]==='Savings')?'var(--ok)':'var(--bar)';
+    by(inG,r=>r[4]).forEach(([n,v])=>{if(v>=.5)left.push({n,v,c,back:1});else if(v<=-.5)right.push({n,v:-v,c})});
+    const d=net(right)-net(left);if(d>=.5)left.push({n:'Money in',v:d,c:'var(--ok)'});left.sort(size);right.sort(size);return{left,right,types:[]}}
+  by(r=>r[1]==='Income',r=>r[4]).forEach(([n,v])=>{if(v>=.5)left.push({n,v,c:'var(--ok)'});else if(v<=-.5)right.push({n,v:-v,c:'var(--ok)',t:'Income paid back'})});
+  by(out,r=>JSON.stringify([r[2],r[3]])).forEach(([k,v])=>{const[t,n]=JSON.parse(k),rs=D.rows.filter(r=>ms.includes(r[0])&&out(r)&&r[2]===t&&r[3]===n),c=rs[0][1]==='Savings'?'var(--ok)':'var(--bar)';
+    if(v>=.5)left.push({n,v,c,back:1});else if(v<=-.5)right.push({n:n||'No category',v:-v,c,t:t||'No type',open:uniq(rs.map(r=>r[4])).length>1?k:''})});
+  const types=uniq(right.map(x=>x.t)).map(n=>{const k=right.filter(x=>x.t===n).sort(size);return{n,v:net(k),c:k[0].c,k}}).sort(size);left.sort(size);
+  const gap=net(left)-net(right);
+  if(gap>=.5){const x={n:'Left over',v:gap,c:'var(--mute)'};right.push(x);types.push({n:'',v:gap,c:x.c,k:[x]})}
+  else if(gap<=-.5)left.push({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'});
+  return{left,right:types.flatMap(t=>t.k),types}}
+function sankey(el,{left,right,types},hub){const w=el.clientWidth||340,T=sum(right.map(x=>x.v)),k=300/T,B=9,slim=w<460,R=w-(slim?146:190),M=Math.round(R*(types.length?(slim?.44:.32):(slim?.56:.45))),P=Math.round(R*(slim?.76:.68)),LH=36,tw=slim?84:160;
+  // names on the left and for types sit above their bars; names on the right sit beside them
   let y=0;left.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.l=x.two?LH+17:LH;x.y=y+x.l;y+=x.l+x.h+6});const lh=y;
-  y=0;right.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.t=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});const h=Math.max(lh,y,336),dl=(h-lh)/2,dr=(h-y)/2,hy=(h-300)/2;
-  left.forEach(x=>x.y+=dl);right.forEach(x=>{x.y+=dr;x.t+=dr});el.style.height=h+'px';el.classList.toggle('slim',w<360);
+  y=0;right.forEach((x,i)=>{if(i&&x.t!==right[i-1].t)y+=14;x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.st=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});const rh=y;
+  y=0;types.forEach(t=>{const a=t.k[0],b=t.k.at(-1);t.h=Math.max(t.v*k,1.5);t.l=!t.n?0:slim&&t.n.length>14?LH+16:LH;t.y=Math.max(y+t.l,(a.y+b.y+b.h-t.h)/2);y=t.y+t.h+4});
+  const h=Math.max(lh,rh,y,336),dl=(h-lh)/2,dr=(h-Math.max(rh,y))/2,hy=(h-300)/2;
+  left.forEach(x=>x.y+=dl);right.forEach(x=>{x.y+=dr;x.st+=dr});types.forEach(t=>t.y+=dr);el.style.height=h+'px';el.classList.toggle('slim',slim);
   const rib=(x0,y0,x1,y1,t,c)=>{const m=(x0+x1)/2;return`<path fill="${c}" opacity=".3" d="M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}V${y1+t}C${m},${y1+t} ${m},${y0+t} ${x0},${y0+t}Z"/>`},bar=(x,y,t,c)=>`<rect x="${x}" y="${y}" width="${B}" height="${t}" rx="${Math.min(2,t/2)}" fill="${c}"/>`;
-  let a=hy,b=hy,s='';left.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c)+bar(0,x.y,x.h,x.c);a+=x.v*k});right.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);b+=x.v*k});
-  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.n)}" ${st}>${tx}</button>`:`<div class="lab${x.two?' two':''}" ${st}>${tx}</div>`};
-  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg><div class="lab" style="left:${M+B/2-60}px;top:${hy-LH}px;width:120px;text-align:center">${esc(hub)}<span>${gbp(T)}</span></div>`+
-  left.map(x=>lab(x,0,x.y-x.l+1,M-3,x.l)).join('')+right.map(x=>lab(x,R+B+7,x.t+(x.s-LH)/2,w-R-B-7,LH)).join('')}
+  let a=hy,b=hy,s='';left.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c)+bar(0,x.y,x.h,x.c);a+=x.v*k});
+  if(types.length)types.forEach(t=>{s+=rib(M+B,b,t.n?P:P+B/2,t.y,t.v*k,t.c)+(t.n?bar(P,t.y,t.h,t.c):'');b+=t.v*k;let c=t.y;t.k.forEach(x=>{s+=rib(t.n?P+B:P+B/2,c,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);c+=x.v*k})});
+  else right.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);b+=x.v*k});
+  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.open)}" ${st}>${tx}</button>`:`<div class="lab${x.two?' two':''}" ${st}>${tx}</div>`};
+  const mid=(x,t,wd,n,v)=>`<div class="lab mid" style="left:${x+B/2-wd/2}px;top:${t}px;width:${wd}px">${esc(n)}<span>${gbp(v)}</span></div>`;
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg>`+mid(M,hy-LH,120,hub,T)+
+  left.map(x=>lab(x,0,x.y-x.l+1,M-3,x.l)).join('')+types.filter(t=>t.n).map(t=>mid(P,t.y-t.l,tw,t.n,t.v)).join('')+right.map(x=>lab(x,R+B+7,x.st+(x.s-LH)/2,w-R-B-7,LH)).join('')}
 
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
@@ -151,7 +159,7 @@ year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 mont
   if(ms.length)bars($('#ch'),ms,[{v:inc,c:'var(--ok)'},{v:exp,c:'var(--bar)'}]);
   let fl=flows(ms,S.flow);if(S.flow&&!fl.right.length){S.flow='';fl=flows(ms,'')}
   if(!fl.right.length)$('#fn').textContent='Nothing recorded for this period yet.';
-  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.two)?' “Current account & credit cards” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow||'Money in')}},
+  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.two)?' “Current account & credit cards” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow?JSON.parse(S.flow)[1]:'Money in')}},
 budget(){const e=bud(b=>b[0]==='Expense'),i=bud(b=>b[0]==='Income'),ms=periodMonths('Rolling 12 months'),n=ms.length||1,ios=uniq(D.budget.map(b=>b[0])).filter(x=>x!=='Internal Transfer');
   $('#head').innerHTML=`<div class="pick"><select id="s-io" data-k="io" aria-label="Part of the budget">${opts(ios,S.io,x=>({Expense:'Spending budget',Income:'Income plan',Savings:'Savings plan','Capital Expense':'One-off costs'})[x]||x)}</select></div><p class="big">${gbp(bud(b=>b[0]===S.io))}</p><p class="say">a month${S.io==='Expense'?`, with ${gbp(i)} of income planned`:''}</p>
   <div class="fig"><div><strong>${gbp(e)}</strong><span>spending</span></div><div><strong>${gbp(i)}</strong><span>income</span></div><div><strong>${gbp(i-e,1)}</strong><span>buffer</span></div></div>`;
