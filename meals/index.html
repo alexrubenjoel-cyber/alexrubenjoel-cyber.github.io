@@ -67,24 +67,34 @@ const fmt=(d,o)=>new Date(utc(d)).toLocaleDateString('en-GB',{timeZone:'UTC',...
 // D: see buildModel_ in the script. R: recipes, fetched after the plan
 let D,R=null,rerr='',S={tab:'week',week:'',open:null,edit:'',shop:'Tesco',hide:false,q:'',rec:'',back:'',draft:{}};
 const P={date:0,slot:1,meal:2,a:3,b:4,type:5,rec:6,ok:7,id:8},T={week:'Week',recipes:'Recipes',shop:'Shopping',low:'Running low'};
-const weeks=()=>[...new Set([...D.plan.map(p=>mon(p[0])),...D.shop.map(s=>s[0])])].sort();
-const pickWeek=()=>{const w=weeks(),now=mon(D.today);if(!w.includes(S.week))S.week=w.includes(now)?now:w.at(-1)||now};
-const inWeek=()=>D.plan.filter(p=>mon(p[0])===S.week).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]>y[1]?-1:1);
+// A plan is known by the Monday in its meals' ids, so it stays together when its dates move
+const pw=p=>mon(/^\d{4}-\d\d-\d\d/.test(p[8])?p[8].slice(0,10):p[0]);
+const weeks=()=>[...new Set([...D.plan.map(pw),...D.shop.map(s=>s[0])])].sort();
+const startOf=w=>D.plan.filter(p=>pw(p)===w).map(p=>p[0]).sort()[0]||w;
+const pickWeek=()=>{const w=weeks();if(!w.includes(S.week))S.week=w.filter(x=>startOf(x)<=D.today).at(-1)||w[0]||mon(D.today)};
+const slot=start=>addD(start,-1)<D.today?'':`Book Tesco for ${long(addD(start,-1))}, 8pm to 10pm.`;
+// Which meals move, and what the plan looks like afterwards
+const moving=()=>{const w=inWeek(),p=w.find(x=>'mv:'+x[8]===S.edit),from=p?p[0]:startOf(S.week),days=(utc(S.draft.date||from)-utc(from))/DAY||0;return w.filter(x=>x[0]>=from).map(x=>[x[8],addD(x[0],days)])};
+const doubles=(m=[])=>{const at=x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1],k=D.plan.map(x=>[at(x)+x[1],pw(x)]);return new Set(k.filter((x,i)=>k.some((y,j)=>i!==j&&x[0]===y[0]&&(x[1]===S.week||y[1]===S.week))).map(x=>x[0])).size};
+const dbl=(n,v)=>n?`${n} meal time${n>1?'s':''} ${v} two meals planned.`:'';
+function mvNote(){const m=moving(),d=inWeek().map(x=>(m.find(y=>y[0]===x[8])||[0,x[0]])[1]).sort();return`The plan will run from ${long(d[0])} to ${long(d.at(-1))}. ${slot(d[0])} ${dbl(doubles(m),'will have')}`}
+const dateForm=(from,label)=>`<form id="f-move"><label for="i-date">${label}</label><input class="field" id="i-date" type="date" required min="${addD(from,-28)}" max="${addD(from,60)}" value="${esc(S.draft.date||from)}"><p class="mute" id="mv" role="status" style="margin-bottom:10px">${mvNote()}</p><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`;
+const inWeek=()=>D.plan.filter(p=>pw(p)===S.week).sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:x[1]>y[1]?-1:1);
 const recipe=t=>R&&t?R.find(r=>r.title.toLowerCase()===t.toLowerCase()):null;
-const picker=()=>{const w=weeks(),i=w.indexOf(S.week);return`<div class="pick"><select id="s-week" aria-label="Week">${w.slice().reverse().map(x=>`<option value="${x}"${x===S.week?' selected':''}>Week of ${dm(x)}</option>`).join('')}</select><button data-week="${w[i-1]||''}" aria-label="Earlier week"${i<1?' disabled':''}>‹</button><button data-week="${w[i+1]||''}" aria-label="Later week"${i>w.length-2?' disabled':''}>›</button></div>`};
+const picker=()=>{const w=weeks(),i=w.indexOf(S.week);return`<div class="pick"><select id="s-week" aria-label="Week">${w.slice().reverse().map(x=>`<option value="${x}"${x===S.week?' selected':''}>Week of ${dm(startOf(x))}</option>`).join('')}</select><button data-week="${w[i-1]||''}" aria-label="Earlier week"${i<1?' disabled':''}>‹</button><button data-week="${w[i+1]||''}" aria-label="Later week"${i>w.length-2?' disabled':''}>›</button></div>`};
 const isFav=r=>{const f=D.favs.find(x=>x[0]===r.title);return f?f[1]:r.section==='Favourites'},group=r=>isFav(r)?'Favourites':r.section==='Favourites'?'Other meals':r.section;
 const box=(on,attr,text,sub)=>`<button class="tick" role="checkbox" aria-checked="${on}" ${attr}><i></i><span class="got">${esc(text)}${sub?`<br><span class="mute">${esc(sub)}</span>`:''}</span></button>`;
 
 function mealRow(p){const open=S.open===p[P.id],now=p[0]===D.today,edit=S.edit===p[P.id],same=inWeek().filter(x=>x[1]===p[1]&&x[8]!==p[8]);
   const who=[[D.who[0],p[P.a]],[D.who[1],p[P.b]]].filter(x=>x[1]);
   return`<div class="item${now?' now':''}"><button class="meal" data-open="${esc(p[8])}" aria-expanded="${open}"><span class="day"><small>${now?'Today':wd(p[0])}</small>${+p[0].slice(8)}</span><span><b>${esc(p[2])}</b>${p[P.ok]==='Yes'?'':'<span class="mute over">Not checked against the family rules yet</span>'}</span></button>
-  ${open?`<div class="more">${edit?`<form id="f-meal"><label for="i-meal">Pick a recipe, or type anything</label><input class="field" id="i-meal" list="l-rec" autocomplete="off" maxlength="200" value="${esc(S.draft.meal||'')}"><datalist id="l-rec">${(R||[]).map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist><p class="mute" style="margin-bottom:10px">The shopping list won’t change by itself, so add or remove items there.</p><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`:
-  `<dl>${who.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><div class="acts">${recipe(p[P.rec])?`<button class="fill" data-rec="${esc(p[P.rec])}">Recipe</button>`:''}<button data-edit="${esc(p[8])}">Change meal</button>${same.length?`<select id="s-swap" data-id="${esc(p[8])}" aria-label="Swap with another day"><option value="">Swap with…</option>${same.map(x=>`<option value="${esc(x[8])}">${wd(x[0])}: ${esc(x[2])}</option>`).join('')}</select>`:''}</div>`}</div>`:''}</div>`}
+  ${open?`<div class="more">${S.edit==='mv:'+p[8]?dateForm(p[0],'Cook this on. Later meals move by the same number of days.'):edit?`<form id="f-meal"><label for="i-meal">Pick a recipe, or type anything</label><input class="field" id="i-meal" list="l-rec" autocomplete="off" maxlength="200" value="${esc(S.draft.meal||'')}"><datalist id="l-rec">${(R||[]).map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist><p class="mute" style="margin-bottom:10px">The shopping list won’t change by itself, so add or remove items there.</p><div class="acts"><button class="fill">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`:
+  `<dl>${who.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl><div class="acts">${recipe(p[P.rec])?`<button class="fill" data-rec="${esc(p[P.rec])}">Recipe</button>`:''}<button data-edit="${esc(p[8])}">Change meal</button><button data-move="mv:${esc(p[8])}">Move day</button>${same.length?`<select id="s-swap" data-id="${esc(p[8])}" aria-label="Swap with another day"><option value="">Swap with…</option>${same.map(x=>`<option value="${esc(x[8])}">${wd(x[0])}: ${esc(x[2])}</option>`).join('')}</select>`:''}</div>`}</div>`:''}</div>`}
 
 const V={
 week(){pickWeek();const w=inWeek(),din=w.filter(p=>p[1]!=='Lunch'),lun=w.filter(p=>p[1]==='Lunch'),t=din.find(p=>p[0]===D.today),always=D.notes.filter(n=>!n[0]),ns=D.notes.filter(n=>n[0]===S.week);
   $('#head').innerHTML=picker()+(t?`<p class="say" style="margin:0 0 4px">Tonight</p><p class="big">${esc(t[2])}</p>`:`<p class="big">${din.length?`${din.length} dinner${din.length>1?'s':''} planned`:'No plan yet'}</p>`)+always.map(n=>`<p class="say">${esc(n[2])}</p>`).join('');
-  $('#main').innerHTML=(din.length?`<section><h2>Dinners</h2>${din.map(mealRow).join('')}</section>`:'<p class="warn">The plan for this week hasn’t been added yet.</p>')+(lun.length?`<section><h2>Lunches</h2>${lun.map(mealRow).join('')}</section>`:'')+
+  $('#main').innerHTML=(w.length?`<div style="padding-top:18px">${S.edit==='start'?dateForm(startOf(S.week),'Start this plan on. Every meal moves with it.'):`<p style="margin:0">Starts ${long(startOf(S.week))} <button class="txt" data-move="start">Change start date</button></p>${slot(startOf(S.week))?`<p class="mute" style="margin:4px 0 0">${slot(startOf(S.week))}</p>`:''}${doubles()?`<p class="over" style="margin:4px 0 0">${dbl(doubles(),doubles()>1?'have':'has')}</p>`:''}`}</div>`:'')+(din.length?`<section><h2>Dinners</h2>${din.map(mealRow).join('')}</section>`:'<p class="warn">The plan for this week hasn’t been added yet.</p>')+(lun.length?`<section><h2>Lunches</h2>${lun.map(mealRow).join('')}</section>`:'')+
   [...new Set(ns.map(n=>n[1]))].map(h=>`<section><h2>${esc(h)}</h2><ul style="padding-left:20px;margin:8px 0">${ns.filter(n=>n[1]===h).map(n=>`<li>${esc(n[2])}</li>`).join('')}</ul></section>`).join('')},
 recipes(){const r=recipe(S.rec);
   if(r){$('#head').innerHTML=`<button class="txt" data-back="1">Back to ${S.back==='week'?'the week':'all recipes'}</button><p class="big">${esc(r.title)}</p><div class="acts" style="margin-top:12px"><button data-fav="${esc(r.title)}" data-on="${isFav(r)?'':1}">${isFav(r)?'Remove from favourites':'Add to favourites'}</button></div>`;
@@ -93,7 +103,7 @@ recipes(){const r=recipe(S.rec);
   $('#head').innerHTML=`<p class="big">Recipes</p><input class="field" id="i-q" type="search" aria-label="Search recipes" placeholder="Search by name or ingredient" value="${esc(S.q)}" style="margin:12px 0 0">`;
   $('#main').innerHTML=`<div id="photos">${photos()}</div><div id="list"></div>`;list()},
 shop(){pickWeek();const all=D.shop.filter(s=>s[0]===S.week),low=D.low.filter(x=>x[1]),left=k=>all.filter(s=>s[1]===k&&!s[4]).length+(k==='Tesco'?low.length:0),l=all.filter(s=>s[1]===S.shop),got=l.filter(s=>s[4]).length,n=l.length+(S.shop==='Tesco'?low.length:0);
-  $('#head').innerHTML=picker()+`<div class="seg">${['Tesco','Unicorn'].map(k=>`<button data-shop="${k}" aria-pressed="${k===S.shop}">${k}<strong>${left(k)} to get</strong></button>`).join('')}</div>`;
+  $('#head').innerHTML=picker()+`<div class="seg">${['Tesco','Unicorn'].map(k=>`<button data-shop="${k}" aria-pressed="${k===S.shop}">${k}<strong>${left(k)} to get</strong></button>`).join('')}</div>`+(S.shop==='Tesco'&&slot(startOf(S.week))?`<p class="say">${slot(startOf(S.week))}</p>`:'');
   const row=s=>`<div class="line">${box(s[4],`data-tick="${esc(s[6])}"`,s[3],s[6].startsWith('app-')&&s[5]?'Added by '+s[5]:'')}${s[6].startsWith('app-')?`<button class="x" data-del="${esc(s[6])}" aria-label="Remove ${esc(s[3])}">Remove</button>`:''}</div>`;
   const groups=[...new Set(l.map(s=>s[2]))].map(g=>[g,l.filter(s=>s[2]===g&&!(S.hide&&s[4]))]).filter(g=>g[1].length);
   $('#main').innerHTML=`<div class="bar" role="img" aria-label="${got} of ${n} ticked"><i style="width:${n?got/n*100:0}%"></i></div>
@@ -134,6 +144,7 @@ function apply(a){if(a.tick!==undefined){const s=D.shop.find(x=>x[6]===a.tick);i
   else if(a.add)D.shop.push([a.add.week,a.add.shop,'Added by us',a.add.item,false,'',a.add.id]);
   else if(a.del!==undefined)D.shop=D.shop.filter(x=>x[6]!==a.del);
   else if(a.put){const p=D.plan.find(x=>x[8]===a.put.id);if(p)p.splice(2,6,...a.put.cells)}
+  else if(a.move)for(const[i,d]of a.move){const p=D.plan.find(x=>x[8]===i);if(p)p[0]=d}
   else if(a.swap){const[x,y]=a.swap.map(i=>D.plan.find(p=>p[8]===i));if(x&&y){const c=x.slice(2,8);x.splice(2,6,...y.slice(2,8));y.splice(2,6,...c)}}}
 // Changes show straight away and are sent one at a time. If one fails, the sheet's version comes back.
 let queue=Promise.resolve(),waiting=0,gen=0;
@@ -144,12 +155,13 @@ function act(a,said,undo){apply(a);draw();if(said)toast(said,undo);waiting++;gen
 function unsaved(a,undo){apply(a.add?{del:a.add.id}:undo||{...a,on:!a.on});draw()}
 const newId=()=>'app-'+[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
-document.addEventListener('input',e=>{const i=e.target.id;if(i==='i-q'){S.q=e.target.value;drawPhotos();list()}else if(i==='i-note')S.draft.note=e.target.value;else if(i==='i-add')S.draft.add=e.target.value;else if(i==='i-meal')S.draft.meal=e.target.value});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='i-file'){const f=[...t.files];t.value='';if(D)picked(f)}else if(t.id==='s-week'){S.week=t.value;S.open=null;draw()}else if(t.id==='s-swap'&&t.value){const s=[t.dataset.id,t.value];S.open=null;act({swap:s},'Meals swapped.',{swap:s})}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='i-q'){S.q=e.target.value;drawPhotos();list()}else if(i==='i-note')S.draft.note=e.target.value;else if(i==='i-add')S.draft.add=e.target.value;else if(i==='i-meal')S.draft.meal=e.target.value;else if(i==='i-date'){S.draft.date=e.target.value;if($('#mv'))$('#mv').textContent=mvNote()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='i-file'){const f=[...t.files];t.value='';if(D)picked(f)}else if(t.id==='s-week'){S.week=t.value;S.open=null;S.edit='';draw()}else if(t.id==='s-swap'&&t.value){const s=[t.dataset.id,t.value];S.open=null;act({swap:s},'Meals swapped.',{swap:s})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;const d=b.dataset;
-  if(d.tab){S.tab=d.tab;S.rec='';S.edit='';S.open=null;draw(1)}else if(d.week){S.week=d.week;S.open=null;draw()}
+  if(d.tab){S.tab=d.tab;S.rec='';S.edit='';S.open=null;draw(1)}else if(d.week){S.week=d.week;S.open=null;S.edit='';draw()}
   else if(d.open!==undefined){S.open=S.open===d.open?null:d.open;S.edit='';draw()}
   else if(d.rec){S.back=S.tab;S.rec=d.rec;S.tab='recipes';draw(1)}else if(d.back){S.tab=S.back||'recipes';S.rec='';draw(1)}
+  else if(d.move){S.edit=d.move;S.draft.date='';draw();$('#i-date').focus()}
   else if(d.edit){S.edit=d.edit;S.draft.meal='';draw();$('#i-meal').focus()}else if(d.cancel){S.edit='';draw()}
   else if(d.shop){S.shop=d.shop;S.draft.add='';draw()}else if(d.hide){S.hide=!S.hide;draw()}
   else if(d.tick)act({tick:d.tick,on:b.getAttribute('aria-checked')!=='true'});
@@ -162,6 +174,8 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
   if(f==='gate')return $('#go').dataset.mode==='retry'?load():signIn();
   if(f==='f-photo')return sendPics();
   if(f==='f-add'){const item=$('#i-add').value.trim();if(!item)return;S.draft.add='';$('#i-add').value='';act({add:{id:newId(),week:S.week,shop:S.shop,item}},'Added to the '+S.shop+' list.')}
+  if(f==='f-move'){const m=moving(),was=m.map(x=>[x[0],D.plan.find(p=>p[8]===x[0])[0]]);S.edit='';S.draft.date='';if(!m.length||m[0][1]===was[0][1])return draw();
+    return act({move:m},'Dates changed.',{move:was})}
   if(f==='f-meal'){const m=$('#i-meal').value.trim(),p=D.plan.find(x=>x[8]===S.edit);if(!m||!p)return;const r=recipe(m);S.edit='';S.draft.meal='';
     act({put:{id:p[8],cells:[r?r.title:m,'','','Changed in the app',r?r.title:'',r?'Yes':'No']}},'Meal changed. Check the shopping list too.',{put:{id:p[8],cells:p.slice(2,8)}})}});
 
