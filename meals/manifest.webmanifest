@@ -1,7 +1,7 @@
 {
   "id": "/meals/",
-  "name": "Family meals",
-  "short_name": "Meals",
+  "name": "Meal Planner",
+  "short_name": "Meal Planner",
   "start_url": "/meals/",
   "scope": "/meals/",
   "display": "standalone",

@@ -1,6 +1,6 @@
 // Keeps the empty app shell so it opens instantly and offline. The app itself keeps the last plan on a
 // signed-in device. Only same-site files are handled here.
-const CACHE = 'meals-shell-1';
+const CACHE = 'meals-shell-2';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
