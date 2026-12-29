@@ -43,7 +43,8 @@ main{padding-bottom:96px}.note{padding-block:20px}
 #gate{max-width:380px;margin:auto;padding:18vh 22px}#gate h1{font-size:34px;line-height:1.05;margin-bottom:10px}
 #gate button{margin-top:18px;width:100%;min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
 #gate #old{background:none;color:inherit;text-decoration:underline;margin-top:6px}.txt{text-decoration:underline}
-.flow{position:relative;margin-top:14px}.flow svg{position:absolute;inset:0;height:100%}
+.flow{margin-top:14px;overflow-x:auto;overflow-y:hidden}.pills{display:flex;gap:8px;margin-top:10px}.pills button{border:1.5px solid var(--line);border-radius:10px;padding:0 9px;font-size:14px;font-weight:600;white-space:nowrap}
+.flow svg{position:absolute;inset:0;height:100%}
 .flow .lab{position:absolute;padding:0;min-height:0;text-align:left;font-size:14px;line-height:1.2;font-weight:600;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}.flow .lab span{display:block;font-size:13px;font-weight:500;color:var(--mute)}
 .flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow .mid{text-align:center}.flow .lab.two b{white-space:pre;overflow:visible}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
 [hidden]{display:none!important}
@@ -59,7 +60,7 @@ const MN=['January','February','March','April','May','June','July','August','Sep
 const mLong=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4),mShort=m=>MN[+m.slice(5,7)-1].slice(0,3)+' '+m.slice(2,4);
 const dLong=d=>+d.slice(8)+' '+MN[+d.slice(5,7)-1].slice(0,3)+' '+d.slice(0,4);
 const addM=(m,k)=>{const t=+m.slice(0,4)*12+ +m.slice(5,7)-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
-let D,S={tab:'month',month:'',vs:'avg',type:'All',year:'Rolling 12 months',flow:'',ygroup:'Expense',io:'Expense',val:'',open:{}};
+let D,S={tab:'month',month:'',vs:'avg',type:'All',year:'Rolling 12 months',flow:'',xin:0,xout:0,ygroup:'Expense',io:'Expense',val:'',open:{}};
 const nice=v=>{const p=10**Math.floor(Math.log10(v||1));return[1,2,3,4,5,6,8,10].map(k=>k*p).find(k=>k>=v)};
 const uniq=a=>[...new Set(a)],sum=a=>a.reduce((x,y)=>x+y,0);
 // rows: 0 month,1 in/out,2 type,3 super category,4 category,5 money in,6 money out
@@ -101,37 +102,43 @@ function area(el,A,sel){const w=el.clientWidth||340,h=190,L=48,B=22,t=A.map(a=>s
   `<polygon fill="var(--bar)" opacity=".25" points="${x(a0)},${h-B} ${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')} ${x(a1)},${h-B}"/><polyline fill="none" stroke="var(--bar)" stroke-width="3.5" stroke-linejoin="round" points="${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')}"/><circle cx="${x(tm[i])}" cy="${y(t[i])}" r="6" fill="var(--ink)"/>`+
   `<text x="${L}" y="${h-3}">${mShort(A[0].date)}</text><text x="${w}" y="${h-3}" text-anchor="end">${mShort(A.at(-1).date)}</text>`}
 
-// Money in and out for a period: who pays in, the type of spending, what it goes on, and a balancing flow so both sides match.
-// Anything that nets the other way (refunds, money taken back out of savings) moves to the other side.
+// Money in and out for a period, as types on each side of the total, each holding its own items (k).
+// Anything that nets the other way (refunds, money taken back out of savings) moves to the other side,
+// and a balancing flow with no type makes both sides match.
 // pick is '' for everything, or JSON [type, super category] to look inside one group.
 function flows(ms,pick){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.includes(r[0])&&f(r)){const k=key(r);o[k]=(o[k]||0)+r[5]+r[6]}});return Object.entries(o)};
-  const left=[],right=[],out=r=>['Expense','Capital Expense','Savings'].includes(r[1]),size=(a,b)=>b.v-a.v,net=a=>sum(a.map(x=>x.v));
+  const left=[],right=[],out=r=>['Expense','Capital Expense','Savings'].includes(r[1]),size=(a,b)=>b.v-a.v,net=a=>sum(a.map(x=>x.v)),alone=x=>({n:'',v:x.v,c:x.c,k:[x]});
   if(pick){const[t,s]=JSON.parse(pick),inG=r=>out(r)&&r[2]===t&&r[3]===s,c=D.rows.some(r=>inG(r)&&r[1]==='Savings')?'var(--ok)':'var(--bar)';
     by(inG,r=>r[4]).forEach(([n,v])=>{if(v>=.5)left.push({n,v,c,back:1});else if(v<=-.5)right.push({n,v:-v,c})});
-    const d=net(right)-net(left);if(d>=.5)left.push({n:'Money in',v:d,c:'var(--ok)'});left.sort(size);right.sort(size);return{left,right,types:[]}}
-  by(r=>r[1]==='Income',r=>r[4]).forEach(([n,v])=>{if(v>=.5)left.push({n,v,c:'var(--ok)'});else if(v<=-.5)right.push({n,v:-v,c:'var(--ok)',t:'Income paid back'})});
-  by(out,r=>JSON.stringify([r[2],r[3]])).forEach(([k,v])=>{const[t,n]=JSON.parse(k),rs=D.rows.filter(r=>ms.includes(r[0])&&out(r)&&r[2]===t&&r[3]===n),c=rs[0][1]==='Savings'?'var(--ok)':'var(--bar)';
-    if(v>=.5)left.push({n,v,c,back:1});else if(v<=-.5)right.push({n:n||'No category',v:-v,c,t:t||'No type',open:uniq(rs.map(r=>r[4])).length>1?k:''})});
-  const types=uniq(right.map(x=>x.t)).map(n=>{const k=right.filter(x=>x.t===n).sort(size);return{n,v:net(k),c:k[0].c,k}}).sort(size);left.sort(size);
-  const gap=net(left)-net(right);
-  if(gap>=.5){const x={n:'Left over',v:gap,c:'var(--mute)'};right.push(x);types.push({n:'',v:gap,c:x.c,k:[x]})}
-  else if(gap<=-.5)left.push({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'});
-  return{left,right:types.flatMap(t=>t.k),types}}
-function sankey(el,{left,right,types},hub){const w=el.clientWidth||340,T=sum(right.map(x=>x.v)),k=300/T,B=9,slim=w<460,R=w-(slim?146:190),M=Math.round(R*(types.length?(slim?.44:.32):(slim?.56:.45))),P=Math.round(R*(slim?.76:.68)),LH=36,tw=slim?84:160;
-  // names on the left and for types sit above their bars; names on the right sit beside them
-  let y=0;left.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.l=x.two?LH+17:LH;x.y=y+x.l;y+=x.l+x.h+6});const lh=y;
-  y=0;right.forEach((x,i)=>{if(i&&x.t!==right[i-1].t)y+=14;x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.st=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});const rh=y;
-  y=0;types.forEach(t=>{const a=t.k[0],b=t.k.at(-1);t.h=Math.max(t.v*k,1.5);t.l=!t.n?0:slim&&t.n.length>14?LH+16:LH;t.y=Math.max(y+t.l,(a.y+b.y+b.h-t.h)/2);y=t.y+t.h+4});
-  const h=Math.max(lh,rh,y,336),dl=(h-lh)/2,dr=(h-Math.max(rh,y))/2,hy=(h-300)/2;
-  left.forEach(x=>x.y+=dl);right.forEach(x=>{x.y+=dr;x.st+=dr});types.forEach(t=>t.y+=dr);el.style.height=h+'px';el.classList.toggle('slim',slim);
+    const d=net(right)-net(left);if(d>=.5)left.push({n:'Money in',v:d,c:'var(--ok)'});return{left:left.sort(size).map(alone),right:right.sort(size).map(alone)}}
+  by(r=>r[1]==='Income',r=>JSON.stringify([r[2],r[4]])).forEach(([k,v])=>{const[t,n]=JSON.parse(k),c='var(--ok)';if(v>=.5)left.push({n,v,c,t:t||'No type'});else if(v<=-.5)right.push({n,v:-v,c,t:'Income paid back'})});
+  by(out,r=>JSON.stringify([r[2],r[3]])).forEach(([k,v])=>{const[t,g]=JSON.parse(k),n=g||'No category',rs=D.rows.filter(r=>ms.includes(r[0])&&out(r)&&r[2]===t&&r[3]===g),sv=rs[0][1]==='Savings',c=sv?'var(--ok)':'var(--bar)';
+    if(v>=.5)left.push({n,v,c,back:1,t:sv?'From savings':'Refunds'});else if(v<=-.5)right.push({n,v:-v,c,t:t||'No type',open:uniq(rs.map(r=>r[4])).length>1?k:''})});
+  const types=a=>uniq(a.map(x=>x.t)).map(n=>{const k=a.filter(x=>x.t===n).sort(size);return{n,v:net(k),c:k[0].c,k}}).sort(size),gap=net(left)-net(right),L=types(left),R=types(right);
+  if(gap>=.5)R.push(alone({n:'Left over',v:gap,c:'var(--mute)'}));
+  else if(gap<=-.5)L.push(alone({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'}));
+  return{left:L,right:R}}
+// xi and xo say whether the income and spending sides are opened out from types into their items
+function sankey(el,{left,right},hub,xi,xo){const W=el.clientWidth||340,w=xi&&xo?Math.max(W,560):W,T=sum(right.map(x=>x.v)),k=300/T,B=9,slim=w<600,R=w-(slim?(xo?146:156):190),LH=36,tw=slim?84:160;
+  const[q,m,p]=xi&&xo?[.27,.52,.77]:xi?(slim?[.42,.76,0]:[.33,.62,0]):xo?(slim?[0,.44,.76]:[0,.32,.68]):[0,slim?.56:.45,0],Q=Math.round(R*q),M=Math.round(R*m),P=Math.round(R*p);
+  // closed sides show one item per type; names on the left and for types sit above their bars, names on the right sit beside them
+  const fit=slim&&(xo||w<370),items=(ts,x,side)=>ts.flatMap((t,i)=>x||!t.n?t.k.map(z=>({...z,g:i})):[{n:fit&&side==='in'?t.n.replace(/ (?=\S+$)/,'\n'):t.n,two:fit&&side==='in'&&/ /.test(t.n),v:t.v,c:t.c,g:i,side}]),l=items(left,xi,'in'),r=items(right,xo,'out');
+  let y=0;l.forEach((x,i)=>{if(xi&&i&&x.g!==l[i-1].g)y+=14;x.h=Math.max(x.v*k,1.5);x.l=x.two?LH+17:LH;x.y=y+x.l;y+=x.l+x.h+6});let lh=y;
+  y=0;r.forEach((x,i)=>{if(xo&&i&&x.g!==r[i-1].g)y+=14;x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.st=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});let rh=y;
+  const mids=(ts,its)=>{let y=0;const o=ts.map((t,i)=>{const s=its.filter(x=>x.g===i),a=s[0],b=s.at(-1),h=Math.max(t.v*k,1.5),l=!t.n?0:slim&&t.n.length>13?LH+16:LH,z={n:t.n,v:t.v,c:t.c,s,h,l,y:Math.max(y+l,(a.y+b.y+b.h-h)/2)};y=z.y+h+4;return z});return[o,y]};
+  const[lt,ly]=xi?mids(left,l):[[],0],[rt,ry]=xo?mids(right,r):[[],0];lh=Math.max(lh,ly);rh=Math.max(rh,ry);
+  const h=Math.max(lh,rh,336),dl=(h-lh)/2,dr=(h-rh)/2,hy=(h-300)/2;
+  [...l,...lt].forEach(x=>x.y+=dl);[...r,...rt].forEach(x=>{x.y+=dr;x.st+=dr});el.classList.toggle('slim',slim);
   const rib=(x0,y0,x1,y1,t,c)=>{const m=(x0+x1)/2;return`<path fill="${c}" opacity=".3" d="M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}V${y1+t}C${m},${y1+t} ${m},${y0+t} ${x0},${y0+t}Z"/>`},bar=(x,y,t,c)=>`<rect x="${x}" y="${y}" width="${B}" height="${t}" rx="${Math.min(2,t/2)}" fill="${c}"/>`;
-  let a=hy,b=hy,s='';left.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c)+bar(0,x.y,x.h,x.c);a+=x.v*k});
-  if(types.length)types.forEach(t=>{s+=rib(M+B,b,t.n?P:P+B/2,t.y,t.v*k,t.c)+(t.n?bar(P,t.y,t.h,t.c):'');b+=t.v*k;let c=t.y;t.k.forEach(x=>{s+=rib(t.n?P+B:P+B/2,c,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);c+=x.v*k})});
-  else right.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);b+=x.v*k});
-  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.open)}" ${st}>${tx}</button>`:`<div class="lab${x.two?' two':''}" ${st}>${tx}</div>`};
-  const mid=(x,t,wd,n,v)=>`<div class="lab mid" style="left:${x+B/2-wd/2}px;top:${t}px;width:${wd}px">${esc(n)}<span>${gbp(v)}</span></div>`;
-  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg>`+mid(M,hy-LH,120,hub,T)+
-  left.map(x=>lab(x,0,x.y-x.l+1,M-3,x.l)).join('')+types.filter(t=>t.n).map(t=>mid(P,t.y-t.l,tw,t.n,t.v)).join('')+right.map(x=>lab(x,R+B+7,x.st+(x.s-LH)/2,w-R-B-7,LH)).join('')}
+  let a=hy,b=hy,s='';l.forEach(x=>s+=bar(0,x.y,x.h,x.c));r.forEach(x=>s+=bar(R,x.y,x.h,x.c));
+  if(xi)lt.forEach(t=>{const e=t.n?0:B/2;let c=t.y;t.s.forEach(x=>{s+=rib(B,x.y,Q+e,c,x.v*k,x.c);c+=x.v*k});s+=rib(Q+(t.n?B:e),t.y,M,a,t.v*k,t.c)+(t.n?bar(Q,t.y,t.h,t.c):'');a+=t.v*k});
+  else l.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c);a+=x.v*k});
+  if(xo)rt.forEach(t=>{const e=t.n?0:B/2;s+=rib(M+B,b,P+e,t.y,t.v*k,t.c)+(t.n?bar(P,t.y,t.h,t.c):'');b+=t.v*k;let c=t.y;t.s.forEach(x=>{s+=rib(P+(t.n?B:e),c,R,x.y,x.v*k,x.c);c+=x.v*k})});
+  else r.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c);b+=x.v*k});
+  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open||x.side?`<button class="lab${x.two?' two':''}" ${x.side?`data-side="${x.side}"`:`data-flow="${esc(x.open)}"`} ${st}>${tx}</button>`:`<div class="lab${x.two?' two':''}" ${st}>${tx}</div>`};
+  const mid=(x,t,wd,n,v)=>`<div class="lab mid" style="left:${x+B/2-wd/2}px;top:${t}px;width:${wd}px">${esc(n)}<span>${gbp(v)}</span></div>`,typ=(X,ts)=>ts.filter(t=>t.n).map(t=>mid(X,t.y-t.l,tw,t.n,t.v)).join('');
+  el.innerHTML=`<div style="position:relative;width:${w}px;height:${h}px"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg>`+l.map(x=>lab(x,0,x.y-x.l+1,(xi?Q:M)-3,x.l)).join('')+typ(Q,lt)+mid(M,hy-LH,120,hub,T)+typ(P,rt)+r.map(x=>lab(x,R+B+7,x.st+(x.s-LH)/2,w-R-B-7,LH)).join('')+'</div>';
+  return w>W}
 
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
@@ -159,7 +166,8 @@ year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 mont
   if(ms.length)bars($('#ch'),ms,[{v:inc,c:'var(--ok)'},{v:exp,c:'var(--bar)'}]);
   let fl=flows(ms,S.flow);if(S.flow&&!fl.right.length){S.flow='';fl=flows(ms,'')}
   if(!fl.right.length)$('#fn').textContent='Nothing recorded for this period yet.';
-  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.two)?' “Current account & credit cards” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow?JSON.parse(S.flow)[1]:'Money in')}},
+  else{const wide=S.flow?sankey($('#fl'),fl,JSON.parse(S.flow)[1]):sankey($('#fl'),fl,'Money in',S.xin,S.xout),side=(k,n)=>`<button id="s-${k}" data-side="${k}" aria-expanded="${!!S['x'+k]}">${S['x'+k]?'− Collapse':'+ Expand'} ${n}</button>`;
+    $('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:(fl.left.some(x=>x.k[0].two)?'“Current account & credit cards” is what went out beyond the money that came in. ':'')+(S.xout?'Tap a group with an arrow to see what’s in it. ':'')+(wide?'Swipe the chart sideways to see it all.':'')+`<span class="pills">${side('in','income')}${side('out','spending')}</span>`}},
 budget(){const e=bud(b=>b[0]==='Expense'),i=bud(b=>b[0]==='Income'),ms=periodMonths('Rolling 12 months'),n=ms.length||1,ios=uniq(D.budget.map(b=>b[0])).filter(x=>x!=='Internal Transfer');
   $('#head').innerHTML=`<div class="pick"><select id="s-io" data-k="io" aria-label="Part of the budget">${opts(ios,S.io,x=>({Expense:'Spending budget',Income:'Income plan',Savings:'Savings plan','Capital Expense':'One-off costs'})[x]||x)}</select></div><p class="big">${gbp(bud(b=>b[0]===S.io))}</p><p class="say">a month${S.io==='Expense'?`, with ${gbp(i)} of income planned`:''}</p>
   <div class="fig"><div><strong>${gbp(e)}</strong><span>spending</span></div><div><strong>${gbp(i)}</strong><span>income</span></div><div><strong>${gbp(i-e,1)}</strong><span>buffer</span></div></div>`;
@@ -180,7 +188,7 @@ function draw(top){$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button d
 function start(d){D=d;if(!S.month)S.month=months().filter(m=>m<=d.today.slice(0,7)).at(-1);$('#gate').hidden=true;$('#app').hidden=false;draw()}
 document.addEventListener('change',e=>{const k=e.target.dataset?.k;if(k){S[k]=e.target.value;const id=e.target.id;draw();$('#'+id)?.focus({preventScroll:true})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tab){S.tab=d.tab;draw(1)}else if(d.step){S[d.step]=d.to;draw()}else if('flow'in d){const was=S.flow;S.flow=d.flow;draw();(d.flow?$('#s-back'):[...document.querySelectorAll('[data-flow]')].find(x=>x.dataset.flow===was))?.focus({preventScroll:true});$('#s-flow').closest('section').scrollIntoView({block:'nearest'})}else if('open'in d){S.open[d.open]=!S.open[d.open];draw();[...document.querySelectorAll('[data-open]')].find(x=>x.dataset.open===d.open)?.focus({preventScroll:true})}else if(b.id==='again'){b.textContent='Refreshing…';load()}else if(b.id==='out')signOut();else if(b.id==='swap')signIn();else if(b.id==='old'){cred={key:get('hb-key')};load()}});
+  if(d.tab){S.tab=d.tab;draw(1)}else if(d.step){S[d.step]=d.to;draw()}else if(d.side){const k='x'+d.side;S[k]=S[k]?0:1;draw();$('#s-'+d.side)?.focus({preventScroll:true});if(S[k]&&d.side==='out')$('#fl').scrollLeft=1e4}else if('flow'in d){const was=S.flow;S.flow=d.flow;draw();(d.flow?$('#s-back'):[...document.querySelectorAll('[data-flow]')].find(x=>x.dataset.flow===was))?.focus({preventScroll:true});$('#s-flow').closest('section').scrollIntoView({block:'nearest'})}else if('open'in d){S.open[d.open]=!S.open[d.open];draw();[...document.querySelectorAll('[data-open]')].find(x=>x.dataset.open===d.open)?.focus({preventScroll:true})}else if(b.id==='again'){b.textContent='Refreshing…';load()}else if(b.id==='out')signOut();else if(b.id==='swap')signIn();else if(b.id==='old'){cred={key:get('hb-key')};load()}});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>D&&draw(),150)});
 const API='https://script.google.com/macros/s/AKfycbzcJ4jPYQ2FSaAmlEUvpzS3jTvLlfKq8jp15UkDmPZgcBl7CMR9HbZgOlcwuajYCgIk/exec',CLIENT='801040438890-c99e1h4h9ebogk1kcmmtt762l0umm3m2.apps.googleusercontent.com',HOME=location.origin+location.pathname.replace(/index\.html$/,'');
 const get=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(_){}};
