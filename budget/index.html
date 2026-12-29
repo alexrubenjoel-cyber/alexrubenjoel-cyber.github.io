@@ -45,7 +45,7 @@ main{padding-bottom:96px}.note{padding-block:20px}
 #gate #old{background:none;color:inherit;text-decoration:underline;margin-top:6px}.txt{text-decoration:underline}
 .flow{position:relative;margin-top:14px}.flow svg{position:absolute;inset:0;height:100%}
 .flow .lab{position:absolute;padding:0;min-height:0;text-align:left;font-size:14px;line-height:1.2;font-weight:600;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}.flow .lab span{display:block;font-size:13px;font-weight:500;color:var(--mute)}
-.flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
+.flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow .lab.two b{white-space:pre;overflow:visible}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
 [hidden]{display:none!important}
 </style></head><body>
 <form id="gate"><h1>Household budget</h1><p id="msg" class="mute" role="status">Getting the latest figures…</p><button id="go" hidden>Sign in with Google</button><button id="old" type="button" hidden>Use the private link for now</button></form>
@@ -112,18 +112,18 @@ function flows(ms,group){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.
     by(r=>r[1]==='Expense'||r[1]==='Capital Expense',3).forEach(([n,v])=>put(n,v,'var(--bar)',uniq(D.rows.filter(r=>ms.includes(r[0])&&r[3]===n).map(r=>r[4])).length>1));
     const sv=total(ms,r=>r[1]==='Savings');put(sv>0?'From savings':'Savings',sv,'var(--ok)',1)}
   const size=(a,b)=>b.v-a.v;left.sort(size);right.sort(size);
-  if(!group){const gap=sum(left.map(x=>x.v))-sum(right.map(x=>x.v));if(gap>=.5)right.push({n:'Left over',v:gap,c:'var(--mute)'});else if(gap<=-.5)left.push({n:'From balances',v:-gap,c:'var(--mute)'})}
+  if(!group){const gap=sum(left.map(x=>x.v))-sum(right.map(x=>x.v));if(gap>=.5)right.push({n:'Left over',v:gap,c:'var(--mute)'});else if(gap<=-.5)left.push({n:'Current account\n& credit cards',two:1,v:-gap,c:'var(--mute)'})}
   return{left,right}}
 function sankey(el,{left,right},hub){const w=el.clientWidth||340,T=sum(right.map(x=>x.v)),k=300/T,B=9,R=w-(w<460?160:190),M=Math.round(R*(w<460?.56:.45)),LH=36;
   // the left names sit above their bars, the right names beside them
-  let y=0;left.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.y=y+LH;y+=LH+x.h+6});const lh=y;
+  let y=0;left.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.l=x.two?LH+17:LH;x.y=y+x.l;y+=x.l+x.h+6});const lh=y;
   y=0;right.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.t=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});const h=Math.max(lh,y,336),dl=(h-lh)/2,dr=(h-y)/2,hy=(h-300)/2;
   left.forEach(x=>x.y+=dl);right.forEach(x=>{x.y+=dr;x.t+=dr});el.style.height=h+'px';el.classList.toggle('slim',w<360);
   const rib=(x0,y0,x1,y1,t,c)=>{const m=(x0+x1)/2;return`<path fill="${c}" opacity=".3" d="M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}V${y1+t}C${m},${y1+t} ${m},${y0+t} ${x0},${y0+t}Z"/>`},bar=(x,y,t,c)=>`<rect x="${x}" y="${y}" width="${B}" height="${t}" rx="${Math.min(2,t/2)}" fill="${c}"/>`;
   let a=hy,b=hy,s='';left.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c)+bar(0,x.y,x.h,x.c);a+=x.v*k});right.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);b+=x.v*k});
-  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.n)}" ${st}>${tx}</button>`:`<div class="lab" ${st}>${tx}</div>`};
+  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.n)}" ${st}>${tx}</button>`:`<div class="lab${x.two?' two':''}" ${st}>${tx}</div>`};
   el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg><div class="lab" style="left:${M+B/2-60}px;top:${hy-LH}px;width:120px;text-align:center">${esc(hub)}<span>${gbp(T)}</span></div>`+
-  left.map(x=>lab(x,0,x.y-LH+1,M-3,LH)).join('')+right.map(x=>lab(x,R+B+7,x.t+(x.s-LH)/2,w-R-B-7,LH)).join('')}
+  left.map(x=>lab(x,0,x.y-x.l+1,M-3,x.l)).join('')+right.map(x=>lab(x,R+B+7,x.t+(x.s-LH)/2,w-R-B-7,LH)).join('')}
 
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
@@ -151,7 +151,7 @@ year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 mont
   if(ms.length)bars($('#ch'),ms,[{v:inc,c:'var(--ok)'},{v:exp,c:'var(--bar)'}]);
   let fl=flows(ms,S.flow);if(S.flow&&!fl.right.length){S.flow='';fl=flows(ms,'')}
   if(!fl.right.length)$('#fn').textContent='Nothing recorded for this period yet.';
-  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.n==='From balances')?' “From balances” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow||'Money in')}},
+  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.two)?' “Current account & credit cards” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow||'Money in')}},
 budget(){const e=bud(b=>b[0]==='Expense'),i=bud(b=>b[0]==='Income'),ms=periodMonths('Rolling 12 months'),n=ms.length||1,ios=uniq(D.budget.map(b=>b[0])).filter(x=>x!=='Internal Transfer');
   $('#head').innerHTML=`<div class="pick"><select id="s-io" data-k="io" aria-label="Part of the budget">${opts(ios,S.io,x=>({Expense:'Spending budget',Income:'Income plan',Savings:'Savings plan','Capital Expense':'One-off costs'})[x]||x)}</select></div><p class="big">${gbp(bud(b=>b[0]===S.io))}</p><p class="say">a month${S.io==='Expense'?`, with ${gbp(i)} of income planned`:''}</p>
   <div class="fig"><div><strong>${gbp(e)}</strong><span>spending</span></div><div><strong>${gbp(i)}</strong><span>income</span></div><div><strong>${gbp(i-e,1)}</strong><span>buffer</span></div></div>`;
