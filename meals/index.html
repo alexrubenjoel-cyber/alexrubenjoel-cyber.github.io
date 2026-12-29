@@ -69,7 +69,7 @@ const DAY=864e5,utc=d=>Date.parse(d+'T00:00:00Z'),addD=(d,n)=>new Date(utc(d)+n*
 const fmt=(d,o)=>new Date(utc(d)).toLocaleDateString('en-GB',{timeZone:'UTC',...o}),wd=d=>fmt(d,{weekday:'short'}),long=d=>fmt(d,{weekday:'long',day:'numeric',month:'long'}),dm=d=>fmt(d,{day:'numeric',month:'long'});
 // D: see buildModel_ in the script. R: recipes, fetched after the plan
 let D,R=null,rerr='',S={tab:'week',week:'',open:null,edit:'',shop:'Tesco',hide:false,q:'',rec:'',back:'',draft:{}};
-const P={date:0,slot:1,meal:2,a:3,b:4,type:5,rec:6,ok:7,id:8,done:9},T={week:'This week',ahead:'Week ahead',shop:'Shopping',low:'Running low',recipes:'Recipes'};
+const P={date:0,slot:1,meal:2,a:3,b:4,type:5,rec:6,ok:7,id:8,done:9},T={week:'This week',ahead:'Next week',shop:'Shopping list',low:'Store Cupboard',recipes:'Recipes'};
 // A plan is known by the Monday in its meals' ids, so it stays together when its dates move
 const pw=p=>mon(/^\d{4}-\d\d-\d\d/.test(p[8])?p[8].slice(0,10):p[0]);
 const weeks=()=>[...new Set([...D.plan.map(pw),...D.shop.map(s=>s[0])])].sort();
@@ -129,9 +129,9 @@ const pickIt=(id,choice,meal='',rec='')=>{const r=D.ahead.find(x=>x[2]===id);if(
 const V={
 week(){const w=inWeek(),t=w.find(p=>p[1]!=='Lunch'&&p[0]===D.today),had=w.filter(p=>p[P.done]).length,over=w.length&&datesOf(S.week).at(-1)<D.today;
   $('#head').innerHTML=(w.length?`<p class="say" style="margin:0 0 4px">${t?'Tonight':`Week of ${dm(startOf(S.week))}`}</p>`:'')+`<p class="big">${t?esc(t[2]):!w.length?'No plan for this week':over?'This plan has finished':`Starts ${long(startOf(S.week))}`}</p>`+(w.length?`<p class="say">${had?`${had} of ${w.length} meals done.`:'Tick off each meal once you’ve had it.'}</p>`:'')+D.notes.filter(n=>!n[0]).map(n=>`<p class="say">${esc(n[2])}</p>`).join('');
-  $('#main').innerHTML=(w.length?plan(w):`<p class="warn">Choose your next meals on Week ahead.</p>`)+extras()},
+  $('#main').innerHTML=(w.length?plan(w):`<p class="warn">Choose your next meals on the Next week tab.</p>`)+extras()},
 ahead(){const w=inWeek(),o=options(),left=o.filter(r=>!chosen(r)).length;
-  $('#head').innerHTML=`<p class="say" style="margin:0 0 4px">Week ahead</p><p class="big">${!S.week?'Nothing to choose yet':`${dm(startOf(S.week))} to ${dm(datesOf(S.week).at(-1))}`}</p>`+(o.length?`<p class="say">${left?`${o.length-left} of ${o.length} meals chosen.`:'All chosen. Make the lists when you’re both happy.'}</p>`:'');
+  $('#head').innerHTML=`<p class="say" style="margin:0 0 4px">Next week</p><p class="big">${!S.week?'Nothing to choose yet':`${dm(startOf(S.week))} to ${dm(datesOf(S.week).at(-1))}`}</p>`+(o.length?`<p class="say">${left?`${o.length-left} of ${o.length} meals chosen.`:'All chosen. Make the lists when you’re both happy.'}</p>`:'');
   if(!S.week)return $('#main').innerHTML='<p class="warn">Two options for each day arrive on Thursday evening.</p>';
   if(w.length)return $('#main').innerHTML=changes()+`<div class="acts" style="margin-top:18px"><button class="fill" data-lists="1">Go to the shopping lists</button></div>`+plan(w)+extras();
   const sec=(h,l)=>l.length?`<section><h2>${h}</h2>${l.map(optRow).join('')}</section>`:'';
@@ -220,7 +220,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.edit){S.edit=d.edit;S.draft.meal='';draw();$('#i-meal').focus()}else if(d.cancel){S.edit='';draw()}
   else if(d.shop){S.shop=d.shop;S.edit='';S.draft.add='';draw()}else if(d.hide){S.hide=!S.hide;draw()}
   else if(d.tick)act({tick:d.tick,on:b.getAttribute('aria-checked')!=='true'});
-  else if(d.low){const on=!!d.on;act({low:d.low,on},S.tab==='shop'?'Taken off the running low list.':'',{low:d.low,on:!on})}
+  else if(d.low){const on=!!d.on;act({low:d.low,on},S.tab==='shop'?'No longer marked as running low.':'',{low:d.low,on:!on})}
   else if(d.unstock){const s=D.low.find(x=>x[0]===d.unstock);act({unstock:s[0]},'Removed.',{stock:s[0],on:s[1],by:s[2]})}
   else if(d.fav){const on=!!d.on;act({fav:d.fav,on},on?'Added to favourites.':'Removed from favourites.',{fav:d.fav,on:!on})}
   else if(d.pick)$('#i-file').click();else if(d.nopics){pics=[];pid='';perr='';S.draft.note='';drawPhotos()}
