@@ -43,6 +43,9 @@ main{padding-bottom:96px}.note{padding-block:20px}
 #gate{max-width:380px;margin:auto;padding:18vh 22px}#gate h1{font-size:34px;line-height:1.05;margin-bottom:10px}
 #gate button{margin-top:18px;width:100%;min-height:50px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
 #gate #old{background:none;color:inherit;text-decoration:underline;margin-top:6px}.txt{text-decoration:underline}
+.flow{position:relative;margin-top:14px}.flow svg{position:absolute;inset:0;height:100%}
+.flow .lab{position:absolute;padding:0;min-height:0;text-align:left;font-size:14px;line-height:1.2;font-weight:600;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}.flow .lab span{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.flow button.lab{display:flex;flex-direction:column;justify-content:center}.flow .lab b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow.slim .lab{font-size:13px}.flow button.lab b::after{content:" ›";color:var(--mute)}
 [hidden]{display:none!important}
 </style></head><body>
 <form id="gate"><h1>Household budget</h1><p id="msg" class="mute" role="status">Getting the latest figures…</p><button id="go" hidden>Sign in with Google</button><button id="old" type="button" hidden>Use the private link for now</button></form>
@@ -56,7 +59,7 @@ const MN=['January','February','March','April','May','June','July','August','Sep
 const mLong=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4),mShort=m=>MN[+m.slice(5,7)-1].slice(0,3)+' '+m.slice(2,4);
 const dLong=d=>+d.slice(8)+' '+MN[+d.slice(5,7)-1].slice(0,3)+' '+d.slice(0,4);
 const addM=(m,k)=>{const t=+m.slice(0,4)*12+ +m.slice(5,7)-1+k;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0')};
-let D,S={tab:'month',month:'',vs:'avg',type:'All',year:'Rolling 12 months',ygroup:'Expense',io:'Expense',val:'',open:{}};
+let D,S={tab:'month',month:'',vs:'avg',type:'All',year:'Rolling 12 months',flow:'',ygroup:'Expense',io:'Expense',val:'',open:{}};
 const nice=v=>{const p=10**Math.floor(Math.log10(v||1));return[1,2,3,4,5,6,8,10].map(k=>k*p).find(k=>k>=v)};
 const uniq=a=>[...new Set(a)],sum=a=>a.reduce((x,y)=>x+y,0);
 // rows: 0 month,1 in/out,2 type,3 super category,4 category,5 money in,6 money out
@@ -98,6 +101,30 @@ function area(el,A,sel){const w=el.clientWidth||340,h=190,L=48,B=22,t=A.map(a=>s
   `<polygon fill="var(--bar)" opacity=".25" points="${x(a0)},${h-B} ${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')} ${x(a1)},${h-B}"/><polyline fill="none" stroke="var(--bar)" stroke-width="3.5" stroke-linejoin="round" points="${t.map((v,k)=>x(tm[k])+','+y(v)).join(' ')}"/><circle cx="${x(tm[i])}" cy="${y(t[i])}" r="6" fill="var(--ink)"/>`+
   `<text x="${L}" y="${h-3}">${mShort(A[0].date)}</text><text x="${w}" y="${h-3}" text-anchor="end">${mShort(A.at(-1).date)}</text>`}
 
+// Money in and out for a period: who pays in, what it goes on, and a balancing flow so both sides match.
+// Anything that nets the other way (refunds, money taken back out of savings) moves to the other side.
+function flows(ms,group){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.includes(r[0])&&f(r))o[r[key]]=(o[r[key]]||0)+r[5]+r[6]});return Object.entries(o)};
+  const left=[],right=[],put=(n,v,c,open)=>{if(Math.abs(v)<.5)return;v<0?right.push({n,v:-v,c,open}):left.push({n,v,c,back:c==='var(--bar)'||group})};
+  const inG=r=>group==='Savings'?r[1]==='Savings':r[3]===group&&(r[1]==='Expense'||r[1]==='Capital Expense');
+  if(group){const c=group==='Savings'?'var(--ok)':'var(--bar)';by(inG,4).forEach(([n,v])=>put(n,v,c));
+    const net=sum(right.map(x=>x.v))-sum(left.map(x=>x.v));if(net>=.5)left.push({n:'Money in',v:net,c:'var(--ok)'})}
+  else{by(r=>r[1]==='Income',4).forEach(([n,v])=>put(n,v,'var(--ok)'));
+    by(r=>r[1]==='Expense'||r[1]==='Capital Expense',3).forEach(([n,v])=>put(n,v,'var(--bar)',uniq(D.rows.filter(r=>ms.includes(r[0])&&r[3]===n).map(r=>r[4])).length>1));
+    const sv=total(ms,r=>r[1]==='Savings');put(sv>0?'From savings':'Savings',sv,'var(--ok)',1)}
+  const size=(a,b)=>b.v-a.v;left.sort(size);right.sort(size);
+  if(!group){const gap=sum(left.map(x=>x.v))-sum(right.map(x=>x.v));if(gap>=.5)right.push({n:'Left over',v:gap,c:'var(--mute)'});else if(gap<=-.5)left.push({n:'From balances',v:-gap,c:'var(--mute)'})}
+  return{left,right}}
+function sankey(el,{left,right},hub){const w=el.clientWidth||340,T=sum(right.map(x=>x.v)),k=300/T,B=9,R=w-(w<460?160:190),M=Math.round(R*(w<460?.56:.45)),LH=36;
+  // the left names sit above their bars, the right names beside them
+  let y=0;left.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.y=y+LH;y+=LH+x.h+6});const lh=y;
+  y=0;right.forEach(x=>{x.h=Math.max(x.v*k,1.5);x.s=Math.max(x.h,LH);x.t=y;x.y=y+(x.s-x.h)/2;y+=x.s+5});const h=Math.max(lh,y,336),dl=(h-lh)/2,dr=(h-y)/2,hy=(h-300)/2;
+  left.forEach(x=>x.y+=dl);right.forEach(x=>{x.y+=dr;x.t+=dr});el.style.height=h+'px';el.classList.toggle('slim',w<360);
+  const rib=(x0,y0,x1,y1,t,c)=>{const m=(x0+x1)/2;return`<path fill="${c}" opacity=".3" d="M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}V${y1+t}C${m},${y1+t} ${m},${y0+t} ${x0},${y0+t}Z"/>`},bar=(x,y,t,c)=>`<rect x="${x}" y="${y}" width="${B}" height="${t}" rx="${Math.min(2,t/2)}" fill="${c}"/>`;
+  let a=hy,b=hy,s='';left.forEach(x=>{s+=rib(B,x.y,M,a,x.v*k,x.c)+bar(0,x.y,x.h,x.c);a+=x.v*k});right.forEach(x=>{s+=rib(M+B,b,R,x.y,x.v*k,x.c)+bar(R,x.y,x.h,x.c);b+=x.v*k});
+  const lab=(x,l,t,wd,ht)=>{const st=`style="left:${l}px;top:${t}px;width:${wd}px;height:${ht}px"`,tx=`<b>${esc(x.n)}</b><span>${gbp(x.v)}${x.back?' back':''}</span>`;return x.open?`<button class="lab" data-flow="${esc(x.n)}" ${st}>${tx}</button>`:`<div class="lab" ${st}>${tx}</div>`};
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}${bar(M,hy,300,'var(--ink)')}</svg><div class="lab" style="left:${M+B/2-60}px;top:${hy-LH}px;width:120px;text-align:center">${esc(hub)}<span>${gbp(T)}</span></div>`+
+  left.map(x=>lab(x,0,x.y-LH+1,M-3,LH)).join('')+right.map(x=>lab(x,R+B+7,x.t+(x.s-LH)/2,w-R-B-7,LH)).join('')}
+
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
   // the average covers the 12 months before the one shown, or as many of them as there are
@@ -118,9 +145,13 @@ year(){const ys=uniq(months().map(m=>m.slice(0,4))),list=[...ys,'Rolling 12 mont
   $('#head').innerHTML=picker('year',list,x=>x,'Period')+`<p class="big">${gbp(net,1)}</p><p class="say">income less everyday spending, ${ms.length?mShort(ms[0])+' to '+mShort(ms.at(-1)):'no data yet'}</p>
   <div class="fig"><div><strong>${gbp(sum(inc))}</strong><span>income</span></div><div><strong>${gbp(sum(exp))}</strong><span>spending</span></div><div><strong>${gbp(sum(exp)/n)}</strong><span>spent a month</span></div><div><strong>${gbp(sv,1)}</strong><span>net to savings</span></div><div><strong>${gbp(cap)}</strong><span>big one-off costs</span></div><div><strong>${n}</strong><span>months counted</span></div></div>`;
   $('#main').innerHTML=`<section><h2>Income and spending by month</h2><svg id="ch" role="img" aria-label="Income and spending by month"></svg><div class="key"><span><i style="background:var(--ok)"></i>Income</span><span><i style="background:var(--bar)"></i>Spending</span></div></section>
+  <section><div class="hd"><h2>Where the money went</h2><select id="s-flow" data-k="year" aria-label="Period for this chart">${opts(list.slice().reverse(),S.year)}</select></div><p class="mute" id="fn"></p><div class="flow" id="fl" role="group" aria-label="Money in, and what it was spent on"></div></section>
   <section><div class="hd"><h2>Monthly average against budget</h2><select id="s-ygroup" data-k="ygroup" aria-label="Show">${opts(['Expense','Essential','Discretionary','Income','Savings'],S.ygroup,x=>x==='Expense'?'All spending':x)}</select></div>
   ${S.ygroup==='Savings'?D.budget.filter(b=>b[0]==='Savings').map(b=>`<div class="row top"><span><b>${esc(b[3])}</b><br><span class="mute">${gbp(-total(ms,r=>r[4]===b[3]))} in total</span></span><span>${gbp(-total(ms,r=>r[4]===b[3])/n)} <span class="mute">of ${gbp(b[4])}</span></span></div>`).join(''):catRows(ms,S.ygroup==='Income'?'Income':'Expense',['Essential','Discretionary'].includes(S.ygroup)?S.ygroup:'All',n,'y-')}</section>`;
-  if(ms.length)bars($('#ch'),ms,[{v:inc,c:'var(--ok)'},{v:exp,c:'var(--bar)'}])},
+  if(ms.length)bars($('#ch'),ms,[{v:inc,c:'var(--ok)'},{v:exp,c:'var(--bar)'}]);
+  let fl=flows(ms,S.flow);if(S.flow&&!fl.right.length){S.flow='';fl=flows(ms,'')}
+  if(!fl.right.length)$('#fn').textContent='Nothing recorded for this period yet.';
+  else{$('#fn').innerHTML=S.flow?`<button id="s-back" class="txt" style="padding:0" data-flow="">‹ Back to everything</button>`:'Tap a group with an arrow to see what’s in it.'+(fl.left.some(x=>x.n==='From balances')?' “From balances” is what went out beyond the money that came in.':'');sankey($('#fl'),fl,S.flow||'Money in')}},
 budget(){const e=bud(b=>b[0]==='Expense'),i=bud(b=>b[0]==='Income'),ms=periodMonths('Rolling 12 months'),n=ms.length||1,ios=uniq(D.budget.map(b=>b[0])).filter(x=>x!=='Internal Transfer');
   $('#head').innerHTML=`<div class="pick"><select id="s-io" data-k="io" aria-label="Part of the budget">${opts(ios,S.io,x=>({Expense:'Spending budget',Income:'Income plan',Savings:'Savings plan','Capital Expense':'One-off costs'})[x]||x)}</select></div><p class="big">${gbp(bud(b=>b[0]===S.io))}</p><p class="say">a month${S.io==='Expense'?`, with ${gbp(i)} of income planned`:''}</p>
   <div class="fig"><div><strong>${gbp(e)}</strong><span>spending</span></div><div><strong>${gbp(i)}</strong><span>income</span></div><div><strong>${gbp(i-e,1)}</strong><span>buffer</span></div></div>`;
@@ -139,9 +170,9 @@ const T={month:'Month',year:'Year',budget:'Budget',assets:'Assets'};
 function draw(top){$('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button data-tab="${k}"${k===S.tab?' aria-current="page"':''}>${v}</button>`).join('');
   V[S.tab]();$('#main').insertAdjacentHTML('beforeend',`<p class="mute note">${window.DEMO?'All figures here are made up.':`Read from the main sheet when you opened this page. <button id="again" class="txt">Refresh</button>${D.email?`<br>Signed in as ${esc(D.email)}. <button id="out" class="txt">Sign out</button>`:`<br>You’re using the private link, which will stop working soon. <button id="swap" class="txt">Sign in with Google</button>`}`}</p>`);if(top)scrollTo(0,0)}
 function start(d){D=d;if(!S.month)S.month=months().filter(m=>m<=d.today.slice(0,7)).at(-1);$('#gate').hidden=true;$('#app').hidden=false;draw()}
-document.addEventListener('change',e=>{const k=e.target.dataset?.k;if(k){S[k]=e.target.value;draw();$('#s-'+k)?.focus({preventScroll:true})}});
+document.addEventListener('change',e=>{const k=e.target.dataset?.k;if(k){S[k]=e.target.value;const id=e.target.id;draw();$('#'+id)?.focus({preventScroll:true})}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tab){S.tab=d.tab;draw(1)}else if(d.step){S[d.step]=d.to;draw()}else if('open'in d){S.open[d.open]=!S.open[d.open];draw();[...document.querySelectorAll('[data-open]')].find(x=>x.dataset.open===d.open)?.focus({preventScroll:true})}else if(b.id==='again'){b.textContent='Refreshing…';load()}else if(b.id==='out')signOut();else if(b.id==='swap')signIn();else if(b.id==='old'){cred={key:get('hb-key')};load()}});
+  if(d.tab){S.tab=d.tab;draw(1)}else if(d.step){S[d.step]=d.to;draw()}else if('flow'in d){const was=S.flow;S.flow=d.flow;draw();(d.flow?$('#s-back'):[...document.querySelectorAll('[data-flow]')].find(x=>x.dataset.flow===was))?.focus({preventScroll:true});$('#s-flow').closest('section').scrollIntoView({block:'nearest'})}else if('open'in d){S.open[d.open]=!S.open[d.open];draw();[...document.querySelectorAll('[data-open]')].find(x=>x.dataset.open===d.open)?.focus({preventScroll:true})}else if(b.id==='again'){b.textContent='Refreshing…';load()}else if(b.id==='out')signOut();else if(b.id==='swap')signIn();else if(b.id==='old'){cred={key:get('hb-key')};load()}});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>D&&draw(),150)});
 const API='https://script.google.com/macros/s/AKfycbzcJ4jPYQ2FSaAmlEUvpzS3jTvLlfKq8jp15UkDmPZgcBl7CMR9HbZgOlcwuajYCgIk/exec',CLIENT='801040438890-c99e1h4h9ebogk1kcmmtt762l0umm3m2.apps.googleusercontent.com',HOME=location.origin+location.pathname.replace(/index\.html$/,'');
 const get=k=>{try{return localStorage.getItem(k)||''}catch(_){return''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(_){}};
@@ -170,7 +201,7 @@ async function load(){if(!cred)return gate('Sign in to see the figures.','in');
   D=undefined;if(WHY[d.error]){if(d.error==='SESSION')put('hb-session','');if(d.error==='KEY')put('hb-key','');cred=null;gate(WHY[d.error],'in')}
   else gate(d.error==='NET'?'Couldn’t connect. Check your connection and try again.':'Couldn’t read the sheet. Try again in a minute.','retry')}
 $('#gate').addEventListener('submit',e=>{e.preventDefault();$('#go').dataset.mode==='retry'?load():signIn()});
-window.__app={start,periodMonths,monthFigures,total,bud,set:d=>D=d};
+window.__app={start,flows,periodMonths,monthFigures,total,bud,set:d=>D=d};
 if(window.DEMO)start(window.DEMO);else{const bad=returned();if(!cred&&get('hb-session'))cred={session:get('hb-session')};if(bad&&!cred)gate(bad,'in');else load();
   // reopening the installed app after a while fetches fresh figures
   let seen=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)seen=Date.now();else if(D&&Date.now()-seen>6e5)load()});
