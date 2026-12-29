@@ -112,8 +112,10 @@ function flows(ms,pick){const by=(f,key)=>{const o={};D.rows.forEach(r=>{if(ms.i
     by(inG,r=>r[4]).forEach(([n,v])=>{if(v>=.5)left.push({n,v,c,back:1});else if(v<=-.5)right.push({n,v:-v,c})});
     const d=net(right)-net(left);if(d>=.5)left.push({n:'Money in',v:d,c:'var(--ok)'});return{left:left.sort(size).map(alone),right:right.sort(size).map(alone)}}
   by(r=>r[1]==='Income',r=>JSON.stringify([r[2],r[4]])).forEach(([k,v])=>{const[t,n]=JSON.parse(k),c='var(--ok)';if(v>=.5)left.push({n,v,c,t:t||'No type'});else if(v<=-.5)right.push({n,v:-v,c,t:'Income paid back'})});
-  by(out,r=>JSON.stringify([r[2],r[3]])).forEach(([k,v])=>{const[t,g]=JSON.parse(k),n=g||'No category',rs=D.rows.filter(r=>ms.includes(r[0])&&out(r)&&r[2]===t&&r[3]===g),sv=rs[0][1]==='Savings',c=sv?'var(--ok)':'var(--bar)';
-    if(v>=.5)left.push({n,v,c,back:1,t:sv?'From savings':'Refunds'});else if(v<=-.5)right.push({n,v:-v,c,t:t||'No type',open:uniq(rs.map(r=>r[4])).length>1?k:''})});
+  by(out,r=>JSON.stringify([r[2],r[3]])).forEach(([k,v])=>{const[t,g]=JSON.parse(k),n=g||'No category',rs=D.rows.filter(r=>ms.includes(r[0])&&out(r)&&r[2]===t&&r[3]===g),sv=rs[0][1]==='Savings',c=sv?'var(--ok)':'var(--bar)',cs=uniq(rs.map(r=>r[4])),one=cs.length>1?'':cs[0];
+    if(v>=.5)left.push({n,v,c,back:1,g:n,one,t:sv?'From savings':'Refunds'});else if(v<=-.5)right.push({n,v:-v,c,g:n,one,t:t||'No type',open:one===''&&cs.length>1?k:''})});
+  // a group found under two types (Housing) goes by its category name where it holds only one
+  const all=[...left,...right];all.forEach(x=>{if(x.one&&all.filter(y=>y.g===x.g).length>1)x.n=x.one});
   const types=a=>uniq(a.map(x=>x.t)).map(n=>{const k=a.filter(x=>x.t===n).sort(size);return{n,v:net(k),c:k[0].c,k}}).sort(size),gap=net(left)-net(right),L=types(left),R=types(right);
   if(gap>=.5)R.push(alone({n:'Left over',v:gap,c:'var(--mute)'}));
   else if(gap<=-.5)L.push(alone({n:'Credit cards',short:1,v:-gap,c:'var(--mute)'}));
