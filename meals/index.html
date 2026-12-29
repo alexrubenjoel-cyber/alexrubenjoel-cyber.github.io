@@ -124,11 +124,11 @@ shop(){pickWeek();const all=D.shop.filter(s=>s[0]===S.week),low=D.low.filter(x=>
 low(){const n=D.low.filter(x=>x[1]).length;$('#head').innerHTML=`<p class="big">${n?`${n} running low`:'Nothing running low'}</p><p class="say">Tick what you’re short of and it goes on the Tesco list.</p>`;
   $('#main').innerHTML=`<section>${D.low.map(x=>`<div class="line">${box(x[1],`data-low="${esc(x[0])}" data-on="${x[1]?'':1}"`,x[0]).replace('class="got"','')}</div>`).join('')}</section>`}};
 // Updates to a recipe, asked for in plain words. The script only writes them down; the recipes doc is changed later
-function asks(title){const mine=(D.asks||[]).filter(x=>x[2]===title).slice(-3).reverse(),st=x=>x[4]==='New'?'Waiting. Updates are made in the evening, around 9pm.':x[4]==='Done'?'Done. '+x[5]:x[4]==='Question'?x[5]+' Tap Update recipe to answer.':x[5]||'This couldn’t be done.';
+function asks(title){const mine=(D.asks||[]).filter(x=>x[2]===title).slice(-3).reverse(),st=x=>x[4]==='New'?D.quick?'Sent to Claude. This usually takes a few minutes, or until this evening at the latest.':'Waiting. Updates are made in the evening, around 9pm.':x[4]==='Done'?'Done. '+x[5]:x[4]==='Question'?x[5]+' Tap Update recipe to answer.':x[5]||'This couldn’t be done.';
   return`<div id="asks">${S.edit==='ask'?`<form id="f-ask"><label for="i-ask"><b>What should change?</b></label><p class="mute" style="margin:2px 0 8px">Say it in your own words. It’s checked against the family rules first.</p><textarea class="field" id="i-ask" rows="3" maxlength="500" required placeholder="Such as: show the butter in grams">${esc(S.draft.ask||'')}</textarea><div class="acts"><button class="fill">Send</button><button type="button" data-cancel="1">Cancel</button></div></form>`:''}${mine.map(x=>`<div class="warn"><b>${esc(x[3])}</b><br>${esc(st(x))}${x[1]?` <span class="mute">Asked by ${esc(x[1])}</span>`:''}${x[4]==='New'?`<br><button class="txt" data-unask="${esc(x[6])}">Cancel this</button>`:''}</div>`).join('')}</div>`}
 // Photos of recipes: shrunk on the phone, then sent to the script
 let pics=[],sending=0,perr='';
-function photos(){if(S.q)return'';const mine=D.photos.slice().reverse(),st=p=>p[3]==='Added'?'Added to your recipes':p[3]==='New'?'Waiting to be turned into a recipe':p[4]||'There was a problem with this one';
+function photos(){if(S.q)return'';const mine=D.photos.slice().reverse(),st=p=>p[3]==='Added'?'Added to your recipes':p[3]==='New'?D.quick?'Being turned into a recipe. This usually takes a few minutes':'Waiting to be turned into a recipe':p[4]||'There was a problem with this one';
   return`<form id="f-photo" style="padding-top:18px">${pics.length?`<h2>${pics.length} photo${pics.length>1?'s':''} ready</h2><label for="i-note" class="mute">Anything to know? You can leave this blank.</label><input class="field" id="i-note" maxlength="200" autocomplete="off" placeholder="Such as: from Mum’s cookbook" value="${esc(S.draft.note||'')}"${sending?' disabled':''}>
   <div class="acts"><button class="fill"${sending?' disabled':''}>${sending?'Sending…':'Send'}</button>${pics.length<3&&!sending?'<button type="button" data-pick="1">Add another page</button>':''}${sending?'':'<button type="button" data-nopics="1">Cancel</button>'}</div>`:'<button type="button" class="btn" data-pick="1">Add a recipe from a photo</button>'}<p class="over" role="alert" style="margin-top:8px">${esc(perr)}</p></form>
   ${mine.length?`<section style="padding-top:6px"><h2>Recipes from photos</h2>${mine.map(p=>p[3]==='Added'&&recipe(p[4])?`<button class="rec" data-rec="${esc(p[4])}">${esc(p[4])}<small>${st(p)}</small></button>`:`<div class="rec">${esc(p[2]||'Photo from '+dm(p[0]))}<small>${esc(st(p))}${p[1]?`. Sent by ${esc(p[1])}`:''}</small></div>`).join('')}</section>`:''}`}
@@ -190,7 +190,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
   if(f==='gate')return $('#go').dataset.mode==='retry'?load():signIn();
   if(f==='f-photo')return sendPics();
-  if(f==='f-ask'){const text=$('#i-ask').value.trim(),r=recipe(S.rec),id=newId();if(!text||!r)return;S.edit='';S.draft.ask='';return act({ask:{id,recipe:r.title,text}},'Sent. It’ll be done this evening.',{unask:id})}
+  if(f==='f-ask'){const text=$('#i-ask').value.trim(),r=recipe(S.rec),id=newId();if(!text||!r)return;S.edit='';S.draft.ask='';return act({ask:{id,recipe:r.title,text}},D.quick?'Sent. This usually takes a few minutes.':'Sent. It’ll be done at the next evening check.',{unask:id})}
   if(f==='f-add'){const item=$('#i-add').value.trim();if(!item)return;S.draft.add='';$('#i-add').value='';act({add:{id:newId(),week:S.week,shop:S.shop,item}},'Added to the '+S.shop+' list.')}
   if(f==='f-move'){const m=moving(),was=m.map(x=>[x[0],D.plan.find(p=>p[8]===x[0])[0]]);S.edit='';S.draft.date='';if(!m.length||m[0][1]===was[0][1])return draw();
     return act({move:m},'Dates changed.',{move:was})}
@@ -242,7 +242,8 @@ const bad=returned();if(!cred&&get('meals-session'))cred={session:get('meals-ses
 // Picks up the other person's changes: when the app is reopened, and every so often on the shopping list
 let seen=Date.now();const quiet=()=>D&&!waiting&&!S.edit&&!S.draft.add&&!pics.length;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)seen=Date.now();else if(quiet()&&Date.now()-seen>3e4){load();getRecipes()}});
-setInterval(()=>{if(!document.hidden&&quiet()&&S.tab==='shop')load()},45e3);
+const due=()=>D.quick&&S.tab==='recipes'&&(D.asks.some(x=>x[4]==='New')||D.photos.some(x=>x[3]==='New'));
+setInterval(async()=>{if(document.hidden||!quiet())return;if(S.tab==='shop')load();else if(due()){await load();if(D)getRecipes()}},45e3);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /*END*/
 }</script></body></html>
