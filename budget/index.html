@@ -33,6 +33,7 @@ section{padding-block:24px 4px}.hd{display:flex;justify-content:space-between;al
 .key{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:14px;font-weight:600;margin-top:12px}.key select{border-color:currentColor;min-height:44px}.key i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .row{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
 .row b{font-weight:600}.row>.top>span:last-child{flex:none}.top{display:flex;justify-content:space-between;gap:12px}.top span:last-child{text-align:right;white-space:nowrap}
+.al{display:flex;gap:2px;height:20px;border-radius:6px;overflow:hidden;margin-top:12px}.al i{flex-basis:0;min-width:3px}.ends{display:flex;justify-content:space-between;padding-top:5px}.key.ar{gap:6px 18px}.key.ar i{width:12px;height:12px;border-radius:3px}.key.ar span span{color:var(--mute);font-weight:400}
 .tr{height:8px;background:var(--soft);border-radius:4px;margin:7px 0 5px;position:relative;overflow:hidden}.tr i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:4px}.tr i.hot{background:var(--over)}
 button.row b:not(.n)::after{content:" +";color:var(--mute);font-weight:500}button.row:is([data-grp],[data-pot]) b:not(.n)::after{content:"\00a0›"}button.row[aria-expanded=true] b:not(.n)::after{content:" \2212"}
 .sub{padding:4px 0 10px 14px;border-bottom:1px solid var(--line)}.sub div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px}
@@ -157,18 +158,31 @@ const history_=(a,t,p0,name,about,home)=>{const g=t-a.paid;return`<section><h2>$
 // with £ hidden, each line is a share of what's owned, so a debt can be set against it
 const owned=L=>{const o=sum(L.map(x=>Math.max(x[1],0)));return o>=.5?o:sum(L.map(x=>Math.abs(x[1])))||1},part=(v,o)=>(v<0?'−':'')+Math.abs(v/o*100).toFixed(1)+'%';
 const partNote=L=>!shown()&&L.some(x=>x[1]<0)&&L.some(x=>x[1]>0)?'<p class="mute">Anything owed is shown as a share of what’s owned here.</p>':'';
-// one line of "What it's made of"; own is the total for those shares, and goes is the data attribute that opens the next screen down, if there is one
-const share=(x,t,mx,goes,own)=>{const tag=goes?'button':'div',M=shown();return`<${tag} class="row"${goes?` data-${goes}="${esc(x[0])}"`:''}><span class="top"><span><b>${esc(x[0])}</b></span><span><b class="n${x[1]<0?' over':''}">${M?gbp(x[1]):part(x[1],own)}</b>${M&&t?` <span class="mute">${Math.round(x[1]/t*100)}%</span>`:''}</span></span><span class="tr" style="display:block"><i class="${x[1]<0?'hot':''}" style="width:${Math.abs(x[1])/mx*100}%"></i></span></${tag}>`};
+// investment areas from lower to higher risk, each with its light and dark colour. Neighbours are checked as
+// telling apart with colour blindness, so check again if the order or a colour changes
+const AREAS=[['Cash','#257de0','#338ced'],['Fixed Income','#00b894','#00ab8c'],['Multi-Asset','#6a4ce2','#8a76ec'],['Property & Real Assets','#008a17','#15801f'],['Equity Global','#f2a600','#cc9210'],['Equity UK','#b8327c','#cb3d88'],['Equity Other','#f0762e','#ea7c38'],['Crypto','#a3123a','#c02f50']];
+const risk=a=>{const i=AREAS.findIndex(x=>x[0]===a);return i<0?AREAS.length:i},tint=a=>{const x=AREAS[risk(a)];return x?`light-dark(${x[1]},${x[2]})`:'var(--mute)'};
+// what a pot holds: name, value, area. The sheet's script sends each name as "fund|area", or just a name for a bank account
+const holds=(x,G,P)=>x.hold?.[P]&&x.hold[P].map(h=>{const[n,a]=D.names[h[0]].split('|');return[invName(n),h[1],a||(/^Current/.test(G)?'Cash':'')]});
+const split=()=>D.names?.some(n=>n.includes('|'));
+function allocation(x,G,P){if(!split())return'';const by={};
+  for(const g of G?[G]:Object.keys(x.pots||{}))for(const p of P?[P]:Object.keys(x.pots[g]||{}))for(const h of holds(x,g,p)||[]){const a=h[2]||'Other';by[a]=(by[a]||0)+h[1]}
+  const all=Object.entries(by).sort((a,b)=>risk(a[0])-risk(b[0])),L=all.filter(a=>a[1]>=.5),t=sum(L.map(a=>a[1])),out=all.filter(a=>a[1]<=-.5).map(a=>a[0]),pct=v=>(v/t*100).toFixed(1)+'%';
+  if(!L.length)return'';
+  const notes=[x.pots['Property (after mortgage)']?.Mortgage&&(!G||/^Property/.test(G))&&!P?'Property is after the mortgage.':'',out.length?`${out.join(' and ')} ${out.length>1?'are':'is'} left out, as more is owed than held.`:''].filter(Boolean).join(' ');
+  return`<section><h2>Asset allocation</h2><div class="al" role="img" aria-label="${esc('From lower to higher risk: '+L.map(a=>a[0]+' '+pct(a[1])).join(', '))}">${L.map(a=>`<i style="flex-grow:${a[1]/t};background:${tint(a[0])}" title="${esc(a[0]+' '+pct(a[1]))}"></i>`).join('')}</div><div class="ends mute"><span>Lower risk</span><span>Higher risk</span></div><div class="key ar">${L.map(a=>`<span><i style="background:${tint(a[0])}"></i>${esc(a[0])} <span>${pct(a[1])}</span></span>`).join('')}</div>${notes?`<p class="mute" style="padding-top:8px">${notes}</p>`:''}</section>`}
+// one line of "What it's made of"; x is its name, value and, for an investment, its area; own is the total for those shares, and goes is the data attribute that opens the next screen down, if there is one
+const share=(x,t,mx,goes,own)=>{const tag=goes?'button':'div',M=shown();return`<${tag} class="row"${goes?` data-${goes}="${esc(x[0])}"`:''}><span class="top"><span><b>${esc(x[0])}</b></span><span><b class="n${x[1]<0?' over':''}">${M?gbp(x[1]):part(x[1],own)}</b>${M&&t?` <span class="mute">${Math.round(x[1]/t*100)}%</span>`:''}</span></span><span class="tr" style="display:block"><i class="${x[1]<0?'hot':''}" style="width:${Math.abs(x[1])/mx*100}%${x[2]&&x[1]>=0?';background:'+tint(x[2]):''}"></i></span></${tag}>`};
 // the sheet's names, without stock codes or capitals: IMPERIAL BRANDS PLC (XLON:IMB) becomes Imperial Brands
 const invName=n=>{if(n==='Cash Deposits')return'Cash';if(n==='CryptoCurrencies')return'Crypto';
   n=n.replace(/ \(X[A-Z]{3}:\w+\)$/,'').replace(/,? (plc|ltd\.?|inc\.?|corp\.?|corporation|company|co\.,? ltd\.?)$/i,'');
   return/[a-z]/.test(n)?n:n.toLowerCase().replace(/(^|[\s\-(])[a-z]/g,c=>c.toUpperCase()).replace(/\b(Hm|Uk)\b/g,c=>c.toUpperCase()).replace('Natwest','NatWest')};
 // a screen one or two levels down from the assets page. d says where its figures come from
 function detail(d){const A=D.assets,all=A.map(x=>({date:x.date,v:d.val(x),paid:d.paid(x)})),s0=all.findIndex(x=>Math.round(x.v)),off=Math.max(s0,0),R=all.slice(off),ds=R.map(x=>x.date);if(!ds.includes(S.val))S.val=ds.at(-1);
-  const i=ds.indexOf(S.val),a=R[i],src=A[off+i],p=R[i-1],ch=p?a.v-p.v:0,whole=d.whole(src),L=(d.list(src)||[]).filter(x=>Math.round(x[1])).sort((x,y)=>y[1]-x[1]),mx=Math.max(...L.map(x=>Math.abs(x[1])),1),t=a.v<=0||L.some(x=>x[1]<-a.v*.05)?0:a.v;
+  const i=ds.indexOf(S.val),a=R[i],src=A[off+i],p=R[i-1],ch=p?a.v-p.v:0,whole=d.whole(src),L=(d.list(src)||[]).filter(x=>Math.round(x[1])).sort((x,y)=>(x[2]?risk(x[2])-risk(y[2]):0)||y[1]-x[1]),mx=Math.max(...L.map(x=>Math.abs(x[1])),1),t=a.v<=0||L.some(x=>x[1]<-a.v*.05)?0:a.v;
   let k=i;while(k>0&&R[k-1].paid!=null)k--;const p0=a.paid==null?null:R[k],again=!!p0&&R.slice(0,k).some(x=>x.paid!=null),owed=a.v<0&&p?.v<0&&!d.goes,M=shown(),own=t||owned(L);
   $('#head').innerHTML=`<div class="cap"><button id="up" class="txt">‹ ${esc(d.up)}</button>${pounds()}</div><p class="say" style="margin:0">${esc(d.name)}</p>`+picker('val',ds,dLong,'Valuation date')+`<p class="big">${M?gbp(a.v):pc(p&&moved(a.v,p.v))}</p><p class="say">${!p?'first valuation on record':M?gbp(Math.abs(ch))+(owed?(ch<0?' more owed':' less owed'):ch<0?' less':' more')+' than '+dLong(p.date):`${a.v<0&&p.v<0?'change in what’s owed':'change'} since ${dLong(p.date)}`}${a.v>0&&whole>0?`, ${Math.round(a.v/whole*100)}% of ${esc(d.of)}`:''}</p>`;
-  $('#main').innerHTML=history_(a,a.v,p0,d.name,d.about(p0&&dLong(p0.date),again),d.home)+`
+  $('#main').innerHTML=history_(a,a.v,p0,d.name,d.about(p0&&dLong(p0.date),again),d.home)+allocation(src,S.grp,S.pot)+`
   <section><h2>What it’s made of</h2>${t?'':partNote(L)}${L.length?L.map(x=>share(x,t,mx,d.goes,own)).join(''):'<p class="mute">Nothing held at this date.</p>'}</section>`;
   area($('#ch'),R,S.val)}
 const V={
@@ -208,7 +222,7 @@ assets(){const A=D.assets;if(!A.length){$('#head').innerHTML='<p class="big">No 
   if(S.grp)return V.group();const ds=A.map(a=>a.date);if(!ds.includes(S.val))S.val=ds.at(-1);const i=ds.indexOf(S.val),a=A[i],t=sum(Object.values(a.groups)),p=A[i-1],ch=p?t-sum(Object.values(p.groups)):0;
   const g=Object.entries(a.groups).sort((x,y)=>y[1]-x[1]),mx=Math.max(...g.map(x=>Math.abs(x[1])),1),cash=Object.entries(a.cash),L=D.life,p0=A.find(x=>x.paid!=null),M=shown(),was=p?sum(Object.values(p.groups)):0;
   $('#head').innerHTML=`<div class="cap"><p class="say">Assets</p>${pounds()}</div>`+picker('val',ds,dLong,'Valuation date')+`<p class="big">${M?gbp(t):pc(moved(t,was))}</p><p class="say">${!p?'first valuation on record':M?gbp(Math.abs(ch))+(ch<0?' less':' more')+' than '+dLong(p.date):'change since '+dLong(p.date)}</p>`;
-  $('#main').innerHTML=history_(a,t,p0,'assets',`They start from everything you had at ${p0?dLong(p0.date):''}. Growth is investment returns and house price changes since then.`)+`
+  $('#main').innerHTML=history_(a,t,p0,'assets',`They start from everything you had at ${p0?dLong(p0.date):''}. Growth is investment returns and house price changes since then.`)+allocation(a)+`
   <section><h2>What it’s made of</h2>${t>0?'':partNote(g)}${g.map(x=>share(x,t,mx,a.pots?.[x[0]]&&'grp',t>0?t:owned(g))).join('')}</section>
   <section><div class="hd"><h2>Cash and savings</h2>${M?`<h2>${gbp(sum(cash.map(c=>c[1])))}</h2>`:''}</div>${partNote(cash)}${cash.map(c=>`<div class="row top"><span>${esc(c[0])}</span><span class="${c[1]<0?'over':''}"><b>${M?gbp(c[1]):part(c[1],owned(cash))}</b></span></div>`).join('')}</section>
   ${L?`<section><h2>Life cover, including pensions</h2>${L.people.map(x=>`<div class="row top"><span><b>${esc(x[0])}</b>${M&&L.dates[1]?`<br><span class="mute">${gbp(x[2])} at ${dLong(L.dates[1])}</span>`:''}</span><span><b>${M?gbp(x[1]):pc(moved(x[1],x[2]))}</b><br><span class="mute">${M||!L.dates[1]?dLong(L.dates[0]):'since '+dLong(L.dates[1])}</span></span></div>`).join('')}</section>`:''}`;
@@ -220,7 +234,7 @@ group(){if(S.pot)return V.pot();const G=S.grp,prop=/^Property/.test(G);
 // one pot: the same again, with the investments inside it listed below
 pot(){const G=S.grp,P=S.pot,home=P==='House value',cash=/^Current/.test(G);
   detail({name:P,up:G,of:G,home,val:x=>x.pots?.[G]?.[P]||0,paid:x=>x.own?.[P],whole:x=>Object.values(x.pots[G]||{}).some(v=>v<0)?0:x.groups[G]||0,
-    list:x=>x.hold?.[P]&&x.hold[P].map(h=>[invName(D.names[h[0]]),h[1]]),
+    list:x=>holds(x,G,P),
     about:(p0,again)=>!p0?(P==='Mortgage'?'This is what’s owed on the house, so there’s no contributions line.':cash?'There’s no contributions line here, as this is money in the bank or on a card.':''):home?`The starting value is ${again?'this home’s first valuation':'what the home was valued at'} on ${p0}.`:`They include money moved in from other pots. They start ${again?`again from ${p0}, as this pot had been emptied before then`:`from what was here at ${p0}`}.`})},
 // only sent to Alex's account, so the tab is only there for him
 shares(){const[LO,HI]=D.range,span=`${Math.round(LO*100)}% to ${Math.round(HI*100)}%`,H=D.shares.slice().sort((a,b)=>b.value-a.value),ok=H.every(x=>x.value>0),t=sum(H.map(x=>x.value||0)),cost=sum(H.map(x=>x.cost||0)),gain=t-cost;
