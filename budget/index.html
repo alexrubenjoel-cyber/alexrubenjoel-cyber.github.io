@@ -157,11 +157,11 @@ const invName=n=>{if(n==='Cash Deposits')return'Cash';if(n==='CryptoCurrencies')
   return/[a-z]/.test(n)?n:n.toLowerCase().replace(/(^|[\s\-(])[a-z]/g,c=>c.toUpperCase()).replace(/\b(Hm|Uk)\b/g,c=>c.toUpperCase()).replace('Natwest','NatWest')};
 // a screen one or two levels down from the assets page. d says where its figures come from
 function detail(d){const A=D.assets,all=A.map(x=>({date:x.date,v:d.val(x),paid:d.paid(x)})),s0=all.findIndex(x=>Math.round(x.v)),off=Math.max(s0,0),R=all.slice(off),ds=R.map(x=>x.date);if(!ds.includes(S.val))S.val=ds.at(-1);
-  const i=ds.indexOf(S.val),a=R[i],src=A[off+i],p=R[i-1],ch=p?a.v-p.v:0,whole=d.whole(src),found=d.list(src),L=(found||[]).filter(x=>Math.round(x[1])).sort((x,y)=>y[1]-x[1]),mx=Math.max(...L.map(x=>Math.abs(x[1])),1),t=a.v<=0||L.some(x=>x[1]<-a.v*.05)?0:a.v;
+  const i=ds.indexOf(S.val),a=R[i],src=A[off+i],p=R[i-1],ch=p?a.v-p.v:0,whole=d.whole(src),L=(d.list(src)||[]).filter(x=>Math.round(x[1])).sort((x,y)=>y[1]-x[1]),mx=Math.max(...L.map(x=>Math.abs(x[1])),1),t=a.v<=0||L.some(x=>x[1]<-a.v*.05)?0:a.v;
   let k=i;while(k>0&&R[k-1].paid!=null)k--;const p0=a.paid==null?null:R[k],again=!!p0&&R.slice(0,k).some(x=>x.paid!=null),owed=a.v<0&&p?.v<0&&!d.goes;
   $('#head').innerHTML=`<button id="up" class="txt" style="padding:0">‹ ${esc(d.up)}</button><p class="say" style="margin:0">${esc(d.name)}</p>`+picker('val',ds,dLong,'Valuation date')+`<p class="big">${gbp(a.v)}</p><p class="say">${p?gbp(Math.abs(ch))+(owed?(ch<0?' more owed':' less owed'):ch<0?' less':' more')+' than '+dLong(p.date):'first valuation on record'}${a.v>0&&whole>0?`, ${Math.round(a.v/whole*100)}% of ${esc(d.of)}`:''}</p>`;
   $('#main').innerHTML=history_(a,a.v,p0,d.name,d.about(p0&&dLong(p0.date),again),d.home)+`
-  <section><h2>What it’s made of</h2>${L.length?L.map(x=>share(x,t,mx,d.goes)).join(''):`<p class="mute">${found||!Math.round(a.v)?'Nothing held at this date.':'Only Alex can see the investments in this pot.'}</p>`}</section>`;
+  <section><h2>What it’s made of</h2>${L.length?L.map(x=>share(x,t,mx,d.goes)).join(''):'<p class="mute">Nothing held at this date.</p>'}</section>`;
   area($('#ch'),R,S.val)}
 const V={
 month(){const ms=months(),f=monthFigures(S.month),left=f.spendB-f.spend,live=S.month===D.today.slice(0,7);
@@ -212,7 +212,7 @@ group(){if(S.pot)return V.pot();const G=S.grp,prop=/^Property/.test(G);
 // one pot: the same again, with the investments inside it listed below
 pot(){const G=S.grp,P=S.pot,home=P==='House value',cash=/^Current/.test(G);
   detail({name:P,up:G,of:G,home,val:x=>x.pots?.[G]?.[P]||0,paid:x=>x.own?.[P],whole:x=>Object.values(x.pots[G]).some(v=>v<0)?0:x.groups[G],
-    list:x=>x.hold?.[P]&&x.hold[P].map(h=>[invName(D.names[h[0]]??h[0]),h[1]]),
+    list:x=>x.hold?.[P]&&x.hold[P].map(h=>[invName(D.names[h[0]]),h[1]]),
     about:(p0,again)=>!p0?(P==='Mortgage'?'This is what’s owed on the house, so there’s no contributions line.':cash?'There’s no contributions line here, as this is money in the bank or on a card.':''):home?`The starting value is ${again?'this home’s first valuation':'what the home was valued at'} on ${p0}.`:`They include money moved in from other pots. They start ${again?`again from ${p0}, as this pot had been emptied before then`:`from what was here at ${p0}`}.`})},
 // only sent to Alex's account, so the tab is only there for him
 shares(){const[LO,HI]=D.range,span=`${Math.round(LO*100)}% to ${Math.round(HI*100)}%`,H=D.shares.slice().sort((a,b)=>b.value-a.value),ok=H.every(x=>x.value>0),t=sum(H.map(x=>x.value||0)),cost=sum(H.map(x=>x.cost||0)),gain=t-cost;
