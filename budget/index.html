@@ -160,7 +160,7 @@ const owned=L=>{const o=sum(L.map(x=>Math.max(x[1],0)));return o>=.5?o:sum(L.map
 const partNote=L=>!shown()&&L.some(x=>x[1]<0)&&L.some(x=>x[1]>0)?'<p class="mute">Anything owed is shown as a share of what’s owned here.</p>':'';
 // investment areas from lower to higher risk, each with its light and dark colour. Neighbours are checked as
 // telling apart with colour blindness, so check again if the order or a colour changes
-const AREAS=[['Cash','#257de0','#338ced'],['Fixed Income','#00b894','#00ab8c'],['Multi-Asset','#6a4ce2','#8a76ec'],['Property & Real Assets','#008a17','#15801f'],['Equity Global','#f2a600','#cc9210'],['Equity UK','#b8327c','#cb3d88'],['Equity Other','#f0762e','#ea7c38'],['Crypto','#a3123a','#c02f50']];
+const AREAS=[['Cash','#257de0','#338ced'],['Fixed Income','#00b894','#00ab8c'],['Property & Real Assets','#6a4ce2','#8a76ec'],['Multi-Asset','#008a17','#15801f'],['Equity UK','#f2a600','#cc9210'],['Equity Global','#b8327c','#cb3d88'],['Equity Other','#f0762e','#ea7c38'],['Crypto','#a3123a','#c02f50']];
 const risk=a=>{const i=AREAS.findIndex(x=>x[0]===a);return i<0?AREAS.length:i},tint=a=>{const x=AREAS[risk(a)];return x?`light-dark(${x[1]},${x[2]})`:'var(--mute)'};
 // what a pot holds: name, value, area. The sheet's script sends each name as "fund|area", or just a name for a bank account
 const holds=(x,G,P)=>x.hold?.[P]&&x.hold[P].map(h=>{const[n,a]=D.names[h[0]].split('|');return[invName(n),h[1],a||(/^Current/.test(G)?'Cash':'')]});
